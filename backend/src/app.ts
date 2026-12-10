@@ -12,7 +12,10 @@ import { createAuthRouter } from './modules/auth/auth.routes';
 import { AuthService } from './modules/auth/auth.service';
 import { JwtTokenService, type TokenService } from './modules/auth/token';
 import { MongoUserRepository, type UserRepository } from './modules/auth/user.repository';
-import { MongoBookingRepository } from './modules/bookings/booking.repository';
+import { createBookingController } from './modules/bookings/booking.controller';
+import { createBookingRouter } from './modules/bookings/booking.routes';
+import { BookingService } from './modules/bookings/booking.service';
+import { MongoBookingRepository, type BookingRepository } from './modules/bookings/booking.repository';
 import { createEventController } from './modules/events/event.controller';
 import { createEventRouter } from './modules/events/event.routes';
 import { MongoEventRepository, type EventRepository } from './modules/events/event.repository';
@@ -27,8 +30,9 @@ export interface AppServices {
   tokens: TokenService;
   authService: AuthService;
   eventRepository: EventRepository;
-  bookingRepository: MongoBookingRepository;
+  bookingRepository: BookingRepository;
   eventService: EventService;
+  bookingService: BookingService;
 }
 
 export interface CreateServicesInput {
@@ -38,7 +42,13 @@ export interface CreateServicesInput {
   overrides?: Partial<
     Pick<
       AppServices,
-      'userRepository' | 'tokens' | 'authService' | 'eventRepository' | 'bookingRepository' | 'eventService'
+      | 'userRepository'
+      | 'tokens'
+      | 'authService'
+      | 'eventRepository'
+      | 'bookingRepository'
+      | 'eventService'
+      | 'bookingService'
     >
   >;
 }
@@ -58,6 +68,14 @@ export function createServices(input: CreateServicesInput): AppServices {
   const eventService =
     input.overrides?.eventService ??
     new EventService(eventRepository, bookingRepository, clock, input.connection);
+  const bookingService =
+    input.overrides?.bookingService ??
+    new BookingService({
+      events: eventRepository,
+      bookings: bookingRepository,
+      clock,
+      connection: input.connection,
+    });
 
   return {
     config: input.config,
@@ -69,6 +87,7 @@ export function createServices(input: CreateServicesInput): AppServices {
     eventRepository,
     bookingRepository,
     eventService,
+    bookingService,
   };
 }
 
@@ -100,14 +119,21 @@ export function createApp(services: AppServices): Express {
 
   const authenticateUser = authenticate(services.userRepository, services.tokens);
   const eventController = createEventController(services.eventService);
+  const bookingController = createBookingController(services.bookingService);
   app.use(
     '/api/events',
     createEventRouter({
       controller: eventController,
+      bookingController,
       authenticate: authenticateUser,
       requireAdmin,
       service: services.eventService,
     }),
+  );
+
+  app.use(
+    '/api/bookings',
+    createBookingRouter({ controller: bookingController, authenticate: authenticateUser }),
   );
 
   app.use(notFoundHandler);

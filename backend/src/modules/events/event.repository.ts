@@ -60,6 +60,15 @@ export interface EventRepository {
   ): Promise<EventRecord | null>;
   deleteById(id: string, session?: ClientSession): Promise<boolean>;
   addSeats(id: string, seats: number): Promise<EventRecord | null>;
+  findByIds(ids: string[]): Promise<EventRecord[]>;
+  /** Conditional update: only reserves when enough seats are left and the event has not started. */
+  reserveSeats(
+    id: string,
+    tickets: number,
+    now: Date,
+    session: ClientSession,
+  ): Promise<EventRecord | null>;
+  releaseSeats(id: string, tickets: number, session: ClientSession): Promise<void>;
 }
 
 type EventDocumentShape = {
@@ -156,6 +165,37 @@ export class MongoEventRepository implements EventRepository {
     if (!mongoose.isValidObjectId(id)) return false;
     const result = await EventModel.deleteOne({ _id: id }, { session }).exec();
     return result.deletedCount === 1;
+  }
+
+  async findByIds(ids: string[]): Promise<EventRecord[]> {
+    const validIds = ids.filter((id) => mongoose.isValidObjectId(id));
+    if (validIds.length === 0) return [];
+    const documents = await EventModel.find({ _id: { $in: validIds } })
+      .lean<EventDocumentShape[]>()
+      .exec();
+    return documents.map(toRecord);
+  }
+
+  async reserveSeats(
+    id: string,
+    tickets: number,
+    now: Date,
+    session: ClientSession,
+  ): Promise<EventRecord | null> {
+    if (!mongoose.isValidObjectId(id)) return null;
+    const document = await EventModel.findOneAndUpdate(
+      { _id: id, seatsAvailable: { $gte: tickets }, startsAt: { $gt: now } },
+      { $inc: { seatsAvailable: -tickets } },
+      { new: true, session },
+    )
+      .lean<EventDocumentShape>()
+      .exec();
+    return document ? toRecord(document) : null;
+  }
+
+  async releaseSeats(id: string, tickets: number, session: ClientSession): Promise<void> {
+    if (!mongoose.isValidObjectId(id)) return;
+    await EventModel.updateOne({ _id: id }, { $inc: { seatsAvailable: tickets } }, { session }).exec();
   }
 
   async addSeats(id: string, seats: number): Promise<EventRecord | null> {

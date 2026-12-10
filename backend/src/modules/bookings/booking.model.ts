@@ -20,7 +20,7 @@ const bookingSchema = new Schema(
     unitPrice: { type: Number, required: true, min: 0 },
     totalPrice: { type: Number, required: true, min: 0 },
     bookedAt: { type: Date, required: true },
-    status: { type: String, enum: ['confirmed', 'cancelled'], required: true },
+    status: { type: String, enum: ['confirmed', 'cancelled'], required: true, default: 'confirmed' },
     cancelledAt: { type: Date, default: null },
   },
   { timestamps: true },
