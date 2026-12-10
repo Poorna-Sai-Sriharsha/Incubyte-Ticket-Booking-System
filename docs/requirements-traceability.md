@@ -1,0 +1,75 @@
+# Requirements traceability
+
+Every requirement from the assessment PDF and the build prompt, mapped to the code and the test that
+proves it. Tests are named as they appear in the suites.
+
+| # | Requirement | Code | Test that proves it |
+| --- | --- | --- | --- |
+| 1 | Register a user | `modules/auth/auth.service.ts` `register` | `tests/integration/auth.test.ts` → "creates a normal user and never returns the password hash" |
+| 2 | Login and receive a token | `modules/auth/auth.service.ts` `login`, `modules/auth/token.ts` | "returns a token and the user for valid credentials" |
+| 3 | Token-based protection of events and bookings | `middleware/authenticate.ts` | "rejects a request without a token", "rejects a token with a bad signature", `tests/integration/events.test.ts` → "requires a token" |
+| 4 | Admin-only event endpoints | `middleware/requireAdmin.ts`, `modules/events/event.routes.ts` | "accepts a valid token and returns 403 for a normal user on an admin route", "rejects a normal user with 403 and an anonymous request with 401" |
+| 5 | Create event with id, code, name, venue, category, date, price, seats | `modules/events/event.service.ts` `create`, `modules/events/event.model.ts` | "lets an admin create an event and returns the event shape" |
+| 6 | Unique event code on create and update | `event.model.ts` unique index, `event.service.ts` `create`/`update` | "rejects a duplicate code whatever the letter case" (create), "rejects a duplicate code on update", "maps a unique index error from a racing request to 409" (unit) |
+| 7 | Events listed are upcoming and soonest first | `event.repository.ts` `listUpcoming` | "returns upcoming events soonest first with a total" |
+| 8 | Update an event (admin) | `event.service.ts` `update` | "updates event details", "returns 404 for an unknown event and 400 for a malformed id" |
+| 9 | Delete an event (admin) | `event.service.ts` `remove` | "deletes an event and returns 204 with an empty body", "refuses to delete an event with confirmed bookings" |
+| 10 | Add seats (admin) | `event.repository.ts` `addSeats` | "adds seats and returns the event", "rejects zero or fractional seats" |
+| 11 | Search by name, venue, category, date range, price range, combinable | `event.repository.ts` `search`, `event.service.ts` `search` | `tests/integration/search.test.ts` (9 tests: partial text, category, inclusive ranges, combinations, reversed ranges, literal regex, upcoming only) |
+| 12 | Ticket count is a whole number, at least 1, at most the seats left | `modules/bookings/booking.schema.ts`, `event.repository.ts` `reserveSeats` | `tests/integration/bookings.test.ts` → five "rejects … tickets and leaves seats unchanged" cases, "refuses more tickets than are available and leaves seats unchanged" |
+| 13 | Seats must not change on a rejected booking | `event.repository.ts` `reserveSeats` (conditional update inside a transaction) | "refuses more tickets than are available and leaves seats unchanged", "refuses to book an event that already started", "restores the seats when the booking insert fails" |
+| 14 | A started event cannot be booked | `booking.service.ts` `book` (`startsAt > now`) | "refuses to book an event that already started" (asserts `EVENT_STARTED` and unchanged seats) |
+| 15 | Booking record stores user, event, tickets, total, bookedAt, status | `modules/bookings/booking.model.ts`, `booking.service.ts` | "books tickets and returns the booking shape", unit "writes the snapshot, price and total from the reserved event" |
+| 16 | Price at booking time is kept | `booking.service.ts` (unitPrice from the reserved document) | "keeps the price from the moment of booking after the event price changes" |
+| 17 | Only the owner can cancel | `booking.service.ts` `cancel`, `booking.repository.ts` `markCancelled` | "refuses a user who did not make the booking", "refuses a normal user with 403" style check in `cancellation.test.ts` |
+| 18 | Cancel only before the event starts, once | `booking.service.ts` `cancel`, conditional `markCancelled` | "refuses cancellation after the event started", "refuses a second cancellation and returns the seats only once" |
+| 19 | Cancelling returns the seats | `event.repository.ts` `releaseSeats` | "cancels a booking before the event starts and returns the seats", "returns the seats exactly once for parallel cancellations" |
+| 20 | My bookings, newest first, only my own | `booking.repository.ts` `listByUser` | "lists only the bookings of the logged-in user, newest first" |
+| 21 | `canCancel` computed on the server | `booking.service.ts` `listMine`, `booking.presenter.ts` | "reports canCancel false for a booking whose event has started", "offers Cancel only where canCancel is true" (frontend) |
+| 22 | 20 parallel bookings for 5 seats sell exactly 5 | `reserveSeats` + `inTransaction` | `bookings.test.ts` → "sells exactly 5 seats to 20 parallel bookings" |
+| 23 | Parallel creates with one code yield one event | unique index + service mapping | `events` "rejects a duplicate code whatever the letter case"; unit "maps a unique index error from a racing request to 409" |
+| 24 | Delete cannot race a booking | `event.service.ts` `remove` (count + delete in one transaction) | Unit "refuses to delete an event that still has confirmed bookings"; integration "refuses to delete an event with a confirmed booking" |
+| 25 | Money in integer paise, 2 decimals max | `shared/money.ts`, `event.schema.ts` | `tests/unit/money.test.ts`, "rejects a price with more than two decimals" |
+| 26 | ISO 8601 with timezone, UTC storage | `event.schema.ts` `startsAt`, presenters | "rejects a start time without a timezone", "…returns the event shape" (asserts `Z` suffix) |
+| 27 | No seats through `PUT` | `event.schema.ts` `updateEventSchema` | "refuses to change seats through update" |
+| 28 | One error shape everywhere | `shared/errors.ts`, `middleware/errorHandler.ts` | `tests/integration/error-handler.test.ts` (3 tests) |
+| 29 | Malformed ids are 400, never 500 | `objectIdSchema` in `event.schema.ts` | "returns 404 for an unknown event and 400 for a malformed id", booking and cancel equivalents |
+| 30 | Strict Zod schemas, no body coercion, unknown fields rejected | `auth.schema.ts`, `event.schema.ts`, `booking.schema.ts` | "rejects a role field so registration cannot create an admin", "rejects a string of digits for seatsAvailable", "A string ticket count is rejected", "rejects a missing value" cases |
+| 31 | Password hashing, no hash leaves the server | `modules/auth/password.ts` (bcrypt cost 12) | "creates a normal user and never returns the password hash" (also asserts the plain password is absent) |
+| 32 | Same login error for unknown email and wrong password | `auth.service.ts` `login` | "gives the same error for an unknown email and a wrong password" (compares the whole body) |
+| 33 | JWT secret from env, pinned algorithm, refuses bad config | `config/env.ts`, `modules/auth/token.ts` | `tests/unit/config.test.ts` (5 tests), "rejects a token with a bad signature" |
+| 34 | Rate limit on auth routes, 429 | `middleware/rateLimit.ts` | "returns 429 once the limit is passed" |
+| 35 | Helmet, CORS allow-list, body size limit | `app.ts` | Covered indirectly by every HTTP test; no dedicated unit test (limits are exercised only by the running stack) |
+| 36 | Prevent NoSQL injection and escape search text | `shared/regex.ts`, `escapeRegex` in `search` | "treats regular expression characters as plain text" |
+| 37 | Register page and login page | `pages/LoginPage.tsx`, `pages/RegisterPage.tsx` | "signs in and shows the dashboard", "shows the server message for wrong credentials", "links a field error from the server to the form" |
+| 38 | Dashboard of upcoming events | `pages/DashboardPage.tsx`, `features/events/EventCard.tsx` | "shows the running total while choosing tickets" and the empty/loading states in `filters.test.tsx` |
+| 39 | Search and filter UI, kept in the URL, debounced | `features/events/EventFilters.tsx`, `DashboardPage` | "debounces typing and asks the search endpoint with the URL filters" |
+| 40 | Book button with ticket picker and total; disabled when sold out or started | `EventCard.tsx`, `BookDialog.tsx` | "disables Book for a sold out event", "disables Book for an event that already started", "shows the running total while choosing tickets", "confirms a booking and announces it" |
+| 41 | My bookings with Cancel only where allowed | `pages/MyBookingsPage.tsx` | "offers Cancel only where canCancel is true", "cancels a booking and reports the returned seats" |
+| 42 | Admin UI: add, edit, delete, add seats, confirm delete | `pages/AdminPage.tsx`, `features/admin/*` | `admin-actions.test.tsx` (3 tests), `admin.test.tsx` (hides admin from a normal user, sends a signed-out visitor to sign in) |
+| 43 | Keyboard accessible dialogs: focus trap, Escape, focus return | `components/Dialog.tsx` | "closes the dialog on Escape and returns focus to the Book control" |
+| 44 | Toasts announced to screen readers | `components/Toaster.tsx` (`aria-live`) | Toast text asserted in booking, cancel and admin tests |
+| 45 | Token in sessionStorage, cleared on 401 | `auth/AuthContext.tsx`, `api/client.ts` | Exercised through login tests; the 401 clear path has no dedicated test (weak spot) |
+| 46 | Persistent MongoDB replica set with a named volume | `docker-compose.yml` | Verified by `docs/e2e-verification.md` (43 checks against the running stack) |
+| 47 | Tests use a real MongoDB engine as a replica set | `tests/setup/test-db.ts` | All integration suites |
+| 48 | Build, lint and type-check clean | `package.json` scripts | `npm run typecheck`, `npm run lint`, `npm run build` all exit 0 |
+| 49 | README with setup, API, assumptions, AI usage, screenshots | `README.md` | This file and `docs/test-report.md` |
+| 50 | Test report from a real run | `docs/test-report.md` | Backend 105 tests, frontend 18 tests, coverage from the run |
+
+## Known gaps and weak spots (honest list)
+
+1. **Screenshots** are not captured. The README lists the screens to capture; the app runs, but I did
+   not view it in a browser, so the visual design is unverified by eye.
+2. **TDD order broke in places.** Cancellation logic was written in the booking phase before its tests.
+   The admin seed and the server bootstrap were tested after implementation, and one commit
+   (`feat: cancel bookings and return the seats (green)`) also contains the seed, server and unit tests
+   because `git add backend` staged everything. The history shows this; nothing was amended.
+3. **`401` session clearing** in the client has no dedicated test.
+4. **Helmet, CORS and the body size limit** have no focused tests.
+5. **Branch coverage** is 82.7% on the backend and 70.9% on the frontend; the targets set in the prompt
+   cover lines, statements and functions.
+6. **Admin UI lists upcoming events only**, matching `GET /api/events`. A started event cannot be
+   edited or deleted from the UI, only through the API.
+7. **No browser end-to-end test.** UI flows are tested with React Testing Library and MSW; the real
+   stack is verified by `scripts/verify-e2e.mjs` at the API level plus an SPA shell check.
+8. **No deployment.** The optional live link was not requested.
