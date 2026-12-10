@@ -1,0 +1,62 @@
+import { z } from 'zod';
+
+export const objectIdSchema = z
+  .string()
+  .regex(/^[0-9a-fA-F]{24}$/, 'Invalid id');
+
+const codeSchema = z
+  .string()
+  .trim()
+  .min(3, 'Event code must be at least 3 characters')
+  .max(24, 'Event code must be at most 24 characters')
+  .regex(/^[A-Za-z0-9-]+$/, 'Event code allows letters, digits and hyphens only');
+
+/** Prices allow at most 2 decimals and are stored as integer paise. */
+const ticketPriceSchema = z
+  .number()
+  .positive('Ticket price must be greater than 0')
+  .max(1_000_000, 'Ticket price is too large')
+  .refine(
+    (value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-9,
+    'Ticket price allows at most 2 decimals',
+  );
+
+const startsAtSchema = z.iso.datetime({ offset: true, error: 'Use an ISO 8601 date with a timezone' });
+
+const seatsSchema = z.number().int('Seats must be a whole number').min(0).max(100_000);
+
+export const createEventSchema = z.strictObject({
+  code: codeSchema,
+  name: z.string().trim().min(2).max(120),
+  venue: z.string().trim().min(2).max(160),
+  category: z.enum(['concert', 'conference', 'sports', 'theatre']),
+  startsAt: startsAtSchema,
+  ticketPrice: ticketPriceSchema,
+  seatsAvailable: seatsSchema,
+});
+
+/** Seats are deliberately absent: they change only through booking, cancel and add-seats. */
+export const updateEventSchema = z
+  .strictObject({
+    code: codeSchema,
+    name: z.string().trim().min(2).max(120),
+    venue: z.string().trim().min(2).max(160),
+    category: z.enum(['concert', 'conference', 'sports', 'theatre']),
+    startsAt: startsAtSchema,
+    ticketPrice: ticketPriceSchema,
+  })
+  .partial();
+
+export const addSeatsSchema = z.strictObject({
+  seats: z.number().int('Seats must be a whole number').min(1).max(100_000),
+});
+
+export const listEventsQuerySchema = z.strictObject({
+  page: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+export const eventIdParamsSchema = z.strictObject({ id: objectIdSchema });
+
+export type CreateEventInput = z.infer<typeof createEventSchema>;
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;

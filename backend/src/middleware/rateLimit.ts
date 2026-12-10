@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 
 /** Limits brute force attempts on the public auth routes. */
 export function createAuthRateLimiter(max: number) {

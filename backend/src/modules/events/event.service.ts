@@ -1,0 +1,106 @@
+import type { Clock } from '../../shared/clock';
+import { conflict, notFound } from '../../shared/errors';
+import { inTransaction } from '../../shared/transaction';
+import type { Connection } from 'mongoose';
+import type { BookingCounter } from '../bookings/booking.repository';
+import { rupeesToMinorUnits } from '../../shared/money';
+import type { CreateEventInput, UpdateEventInput } from './event.schema';
+import type { EventList, EventRecord, EventRepository } from './event.repository';
+
+export interface ListQuery {
+  page?: number;
+  limit?: number;
+}
+
+const duplicateCode = () => conflict('DUPLICATE_EVENT_CODE', 'An event with this code exists');
+
+const isDuplicateKey = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'code' in error &&
+  (error as { code?: number }).code === 11000;
+
+export class EventService {
+  constructor(
+    private readonly events: EventRepository,
+    private readonly bookings: BookingCounter,
+    private readonly clock: Clock,
+    private readonly connection: Connection,
+  ) {}
+
+  async create(input: CreateEventInput): Promise<EventRecord> {
+    const code = input.code.toUpperCase();
+
+    if (await this.events.findByCode(code)) throw duplicateCode();
+
+    try {
+      return await this.events.create({
+        code,
+        name: input.name,
+        venue: input.venue,
+        category: input.category,
+        startsAt: new Date(input.startsAt),
+        ticketPrice: rupeesToMinorUnits(input.ticketPrice),
+        seatsAvailable: input.seatsAvailable,
+      });
+    } catch (error) {
+      if (isDuplicateKey(error)) throw duplicateCode();
+      throw error;
+    }
+  }
+
+  async list(query: ListQuery): Promise<EventList> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 0;
+    const skip = limit > 0 ? (page - 1) * limit : 0;
+
+    return this.events.listUpcoming(this.clock.now(), { skip, limit });
+  }
+
+  async update(id: string, input: UpdateEventInput): Promise<EventRecord> {
+    const code = input.code?.toUpperCase();
+
+    if (code) {
+      const existing = await this.events.findByCode(code);
+      if (existing && existing.id !== id) throw duplicateCode();
+    }
+
+    const changes: Record<string, unknown> = {};
+    if (input.name !== undefined) changes.name = input.name;
+    if (input.venue !== undefined) changes.venue = input.venue;
+    if (input.category !== undefined) changes.category = input.category;
+    if (input.startsAt !== undefined) changes.startsAt = new Date(input.startsAt);
+    if (input.ticketPrice !== undefined) {
+      changes.ticketPrice = rupeesToMinorUnits(input.ticketPrice);
+    }
+    if (code !== undefined) changes.code = code;
+
+    try {
+      const updated = await this.events.updateById(id, changes);
+      if (!updated) throw notFound('Event not found');
+      return updated;
+    } catch (error) {
+      if (isDuplicateKey(error)) throw duplicateCode();
+      throw error;
+    }
+  }
+
+  /** Delete and the booking check share one transaction, so it cannot race a booking. */
+  async remove(id: string): Promise<void> {
+    await inTransaction(this.connection, async (session) => {
+      const confirmed = await this.bookings.countConfirmedByEvent(id, session);
+      if (confirmed > 0) {
+        throw conflict('EVENT_HAS_BOOKINGS', 'This event still has confirmed bookings');
+      }
+
+      const deleted = await this.events.deleteById(id, session);
+      if (!deleted) throw notFound('Event not found');
+    });
+  }
+
+  async addSeats(id: string, seats: number): Promise<EventRecord> {
+    const updated = await this.events.addSeats(id, seats);
+    if (!updated) throw notFound('Event not found');
+    return updated;
+  }
+}

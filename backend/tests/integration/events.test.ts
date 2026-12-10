@@ -270,15 +270,18 @@ describe('DELETE /api/events/:id', () => {
   });
 
   it('refuses to delete an event with confirmed bookings', async () => {
-    const { app, services, auth } = await setup();
+    const { app, auth } = await setup();
     const created = await request(app)
       .post('/api/events')
       .set('Authorization', auth)
       .send(eventBody())
       .expect(201);
-    const user = await services.userRepository.findByEmail('user@example.com');
+    const user = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Ticket Holder', email: 'holder@example.com', password: 'holder-pass-1' })
+      .expect(201);
     await BookingModel.create({
-      userId: user?.id,
+      userId: user.body.data.id,
       eventId: created.body.data.id,
       eventSnapshot: {
         code: 'GIG-001',
