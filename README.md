@@ -136,7 +136,7 @@ npm run lint
 npm run typecheck
 
 cd frontend
-npm test                    # 18 tests: forms, dialogs, disabled states, admin-only UI
+npm test                    # 20 tests: forms, dialogs, disabled states, admin-only UI
 npm run test:coverage
 npm run lint
 npm run typecheck
@@ -145,28 +145,49 @@ npm run typecheck
 Coverage targets: services at least 95% (all three services are at 100% lines), backend at least 90%,
 frontend at least 80%. See [docs/test-report.md](docs/test-report.md).
 
-End-to-end check against the running stack (start MongoDB, the API and the SPA first):
+End-to-end API check against the running stack (start MongoDB, the API and the SPA first):
 
 ```bash
 node scripts/verify-e2e.mjs > docs/e2e-verification.md
 ```
 
+Real browser check with Playwright (install it first, for example `npm install --no-save playwright`
+and `npx playwright install chromium`):
+
+```bash
+node scripts/browser-verify.mjs
+```
+
+MongoDB persistence was checked by restarting the container: event, booking and user counts and the
+API response were identical before and after the restart.
+
 ## Screenshots
 
-The app is running; capture these screens and save them in `docs/screenshots/`:
+Captured in Chromium with Playwright on 2026-12-10. The database was cleared first, then the
+browser run created its own events and bookings. The full run is recorded in
+[docs/browser-verification.md](docs/browser-verification.md).
 
-1. Sign in page (`/login`)
-2. Register page with a field error (`/register`)
-3. Dashboard with ticket-stub cards (also at 375 px, 768 px and 1280 px wide)
-4. Dashboard with a filter applied, URL showing the filters
-5. Booking dialog with the running total
-6. A sold-out card and a started card with disabled Book buttons
-7. My bookings with one cancellable and one cancelled booking
-8. Admin: manage events list
-9. Admin: add event dialog
-10. Admin: add seats dialog
-11. Admin: delete confirmation dialog
-12. Toast after booking and after cancelling
+![Dashboard](docs/screenshots/10-dashboard.png)
+
+- [Sign in](docs/screenshots/01-sign-in.png)
+- [Sign in with the server error](docs/screenshots/02-sign-in-error.png)
+- [Register, filled form](docs/screenshots/03-register.png)
+- [Register with a duplicate email](docs/screenshots/04-register-duplicate.png)
+- [Admin: add an event](docs/screenshots/05-admin-add-event.png)
+- [Admin: events list](docs/screenshots/06-admin-events.png)
+- [Admin: edit an event](docs/screenshots/07-admin-edit-event.png)
+- [Admin: add seats](docs/screenshots/08-admin-add-seats.png)
+- [Admin: delete confirmation](docs/screenshots/09-admin-delete-confirm.png)
+- [Dashboard, 1280 px](docs/screenshots/10-dashboard.png)
+- [Filter applied](docs/screenshots/11-filters.png)
+- [Booking dialog with the running total](docs/screenshots/12-booking-dialog.png)
+- [Toast after booking](docs/screenshots/13-booking-toast.png)
+- [My bookings](docs/screenshots/14-my-bookings.png)
+- [Toast after cancelling](docs/screenshots/15-cancel-toast.png)
+- [Admin: delete refused for confirmed bookings](docs/screenshots/16-admin-delete-blocked.png)
+- [Dashboard, 375 px](docs/screenshots/17-mobile-dashboard.png)
+- [Booking dialog, 375 px](docs/screenshots/18-mobile-booking.png)
+- [Dashboard, 768 px](docs/screenshots/19-tablet-dashboard.png)
 
 ## Assumptions and trade-offs
 
@@ -201,20 +222,39 @@ The app is running; capture these screens and save them in `docs/screenshots/`:
 
 ## My AI Usage
 
-- **Tool used:** Freebuff (the Buffy coding agent) for this whole session.
-- **What it did:** scaffolded the repository and configuration, wrote failing tests first and then
-  the code to pass them, ran the suites, wrote the end-to-end check script, and drafted this README.
-- **What I did:** reviewed every file, ran the checks myself, and I will write the reflection in my
-  own words below.
+Facts from the work in this repository, with no reflection added:
 
-Reflection: _(write this yourself.)_
+- **Tools used:** Freebuff (the Buffy coding agent) for both sessions. Playwright was used to drive
+  Chromium for the browser checks and screenshots.
+- **What the AI did:** scaffolded the repository and configuration; wrote failing tests before the
+  code for the backend phases and the frontend screens; wrote the API, the UI, the end-to-end script,
+  the browser script and the documentation drafts.
+- **What the AI changed after verification:** it found that a page reload logged the user out
+  because the first API request ran before the token was read. It added a failing frontend test
+  (`sends the stored token on the first request after a reload`), moved the token read to request
+  time, and the test now passes.
+- **Verification the AI ran:** backend and frontend suites, type-check, lint, production build,
+  `npm audit`, the API end-to-end script, the Playwright browser run, and a MongoDB restart check.
+- **Human work still required:** review every file, capture your own view of the running app if you
+  wish, export the AI chat history into `prompts/`, and write the reflection below in your own words.
+
+### Reflection (write this yourself)
+
+_Not written by the AI on purpose. Add your own reflection here._
 
 ## AI chat history
 
-`prompts/` holds every AI session for this assessment, exported exactly as the tool saves it. Do not
-summarise or edit it.
+`prompts/` contains only `README.md`; the conversation exports are **not** in the repository. The
+original sessions cannot be reconstructed from this code, so they must be exported by the candidate:
+
+1. `prompts/01-build-session.<json|md>` — the session that scaffolded the project and built the
+   backend and frontend.
+2. `prompts/02-verification-session.<json|md>` — this audit and verification session.
+
+Export them in the tool's own format, unedited, one file per session. See
+`prompts/README.md` for the naming rule.
 
 ## Submission
 
-Push this repository with the full commit history, add your screenshots and the reflection above, then
-send the link.
+Everything in this repository is committed. Still yours to do: push it, add the AI exports above and
+write the reflection, then send the link.

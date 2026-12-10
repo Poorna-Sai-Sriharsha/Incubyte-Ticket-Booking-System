@@ -31,10 +31,20 @@ export const authApi = {
     }).then((response) => response.data),
 };
 
+/** Date inputs give YYYY-MM-DD; the API needs ISO 8601 with a timezone. */
+const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
+
+const toApiValue = (key: string, value: string): string => {
+  if (!dateOnly.test(value)) return value;
+  if (key === 'dateFrom') return `${value}T00:00:00.000Z`;
+  if (key === 'dateTo') return `${value}T23:59:59.999Z`;
+  return value;
+};
+
 const toQuery = (filters: EventFilters): string => {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (value !== undefined && value !== '') params.set(key, value);
+    if (value !== undefined && value !== '') params.set(key, toApiValue(key, value));
   }
   const query = params.toString();
   return query ? `?${query}` : '';

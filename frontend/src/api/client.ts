@@ -1,13 +1,22 @@
 import type { ApiErrorBody } from './types';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
+const TOKEN_KEY = 'ticket.token';
 
-/** The token lives in sessionStorage. See the README for the XSS trade-off. */
-export const authStore: {
-  token: string | null;
-  onUnauthorized: () => void;
-} = {
-  token: null,
+/**
+ * The token lives in sessionStorage. It is read at request time, so the first
+ * request after a page reload already carries it. See the README for the XSS
+ * trade-off against httpOnly cookies.
+ */
+const readToken = (): string | null => {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
+
+export const authStore: { onUnauthorized: () => void } = {
   onUnauthorized: () => undefined,
 };
 
@@ -40,7 +49,8 @@ interface RequestOptions {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (authStore.token) headers.Authorization = `Bearer ${authStore.token}`;
+  const token = readToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetch(`${BASE_URL}${path}`, {
     method: options.method ?? 'GET',

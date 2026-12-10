@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+
 import type { ReactNode } from 'react';
 import { authStore } from '../api/client';
 import { authApi } from '../api/endpoints';
@@ -29,19 +30,13 @@ const readStoredUser = (): User | null => {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(readStoredUser);
 
-  useEffect(() => {
-    authStore.token = sessionStorage.getItem(TOKEN_KEY);
-  }, []);
-
   const storeSession = useCallback((token: string, nextUser: User) => {
-    authStore.token = token;
     sessionStorage.setItem(TOKEN_KEY, token);
     sessionStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     setUser(nextUser);
   }, []);
 
   const logout = useCallback(() => {
-    authStore.token = null;
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
     setUser(null);

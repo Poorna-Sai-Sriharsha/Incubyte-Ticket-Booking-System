@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
@@ -25,6 +25,26 @@ describe('event filters', () => {
     await waitFor(() => expect(requested.some((url) => url.includes('name=indie'))).toBe(true));
     expect(requested.length).toBeLessThan(5);
     expect(await screen.findByText('Indie Night')).toBeInTheDocument();
+  });
+
+  it('sends a date filter as a full ISO timestamp', async () => {
+    const requested: string[] = [];
+    server.use(
+      http.get('/api/events/search', ({ request }) => {
+        requested.push(request.url);
+        return HttpResponse.json({ data: [], meta: { total: 0 } });
+      }),
+    );
+    loginAs(normalUser);
+    renderWithProviders(<App />);
+
+    fireEvent.change(await screen.findByLabelText('From'), { target: { value: '2026-12-17' } });
+
+    await waitFor(() =>
+      expect(
+        requested.some((url) => url.includes('dateFrom=2026-12-17T00%3A00%3A00.000Z')),
+      ).toBe(true),
+    );
   });
 
   it('shows the empty state when no event matches', async () => {

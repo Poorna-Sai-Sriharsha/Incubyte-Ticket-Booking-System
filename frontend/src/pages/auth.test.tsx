@@ -1,8 +1,38 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { App } from '../App';
-import { renderWithProviders } from '../test/utils';
+import { normalUser, upcomingEvent } from '../test/fixtures';
+import { server } from '../test/server';
+import { loginAs, renderWithProviders } from '../test/utils';
+
+describe('stored session', () => {
+  it('sends the stored token on the first request after a reload', async () => {
+    loginAs(normalUser);
+    server.use(
+      http.get('/api/events', ({ request }) => {
+        if (request.headers.get('authorization') !== 'Bearer test-token') {
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'UNAUTHENTICATED',
+                message: 'Authentication is required',
+                details: [],
+              },
+            },
+            { status: 401 },
+          );
+        }
+        return HttpResponse.json({ data: [upcomingEvent], meta: { total: 1 } });
+      }),
+    );
+
+    renderWithProviders(<App />);
+
+    expect(await screen.findByText('Indie Night')).toBeInTheDocument();
+  });
+});
 
 describe('sign in', () => {
   it('signs in and shows the dashboard', async () => {

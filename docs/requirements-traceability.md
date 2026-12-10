@@ -44,32 +44,45 @@ proves it. Tests are named as they appear in the suites.
 | 37 | Register page and login page | `pages/LoginPage.tsx`, `pages/RegisterPage.tsx` | "signs in and shows the dashboard", "shows the server message for wrong credentials", "links a field error from the server to the form" |
 | 38 | Dashboard of upcoming events | `pages/DashboardPage.tsx`, `features/events/EventCard.tsx` | "shows the running total while choosing tickets" and the empty/loading states in `filters.test.tsx` |
 | 39 | Search and filter UI, kept in the URL, debounced | `features/events/EventFilters.tsx`, `DashboardPage` | "debounces typing and asks the search endpoint with the URL filters" |
-| 40 | Book button with ticket picker and total; disabled when sold out or started | `EventCard.tsx`, `BookDialog.tsx` | "disables Book for a sold out event", "disables Book for an event that already started", "shows the running total while choosing tickets", "confirms a booking and announces it" |
+| 40 | Book button with ticket picker and total; disabled when sold out or started | `EventCard.tsx`, `BookDialog.tsx` | "disables Book for a sold out event", "disables Book for an event that already started", "shows the running total while choosing tickets", "confirms a booking and announces it". In the live app a started event leaves the upcoming list, so the disabled started state is only reachable through the component test |
 | 41 | My bookings with Cancel only where allowed | `pages/MyBookingsPage.tsx` | "offers Cancel only where canCancel is true", "cancels a booking and reports the returned seats" |
 | 42 | Admin UI: add, edit, delete, add seats, confirm delete | `pages/AdminPage.tsx`, `features/admin/*` | `admin-actions.test.tsx` (3 tests), `admin.test.tsx` (hides admin from a normal user, sends a signed-out visitor to sign in) |
 | 43 | Keyboard accessible dialogs: focus trap, Escape, focus return | `components/Dialog.tsx` | "closes the dialog on Escape and returns focus to the Book control" |
 | 44 | Toasts announced to screen readers | `components/Toaster.tsx` (`aria-live`) | Toast text asserted in booking, cancel and admin tests |
-| 45 | Token in sessionStorage, cleared on 401 | `auth/AuthContext.tsx`, `api/client.ts` | Exercised through login tests; the 401 clear path has no dedicated test (weak spot) |
+| 45 | Token in sessionStorage, cleared on 401, sent on the first request after a reload | `api/client.ts` (`readToken` at request time), `auth/AuthContext.tsx`, `authStore.onUnauthorized` | "sends the stored token on the first request after a reload" (this test failed before the fix) |
 | 46 | Persistent MongoDB replica set with a named volume | `docker-compose.yml` | Verified by `docs/e2e-verification.md` (43 checks against the running stack) |
 | 47 | Tests use a real MongoDB engine as a replica set | `tests/setup/test-db.ts` | All integration suites |
 | 48 | Build, lint and type-check clean | `package.json` scripts | `npm run typecheck`, `npm run lint`, `npm run build` all exit 0 |
 | 49 | README with setup, API, assumptions, AI usage, screenshots | `README.md` | This file and `docs/test-report.md` |
-| 50 | Test report from a real run | `docs/test-report.md` | Backend 105 tests, frontend 18 tests, coverage from the run |
+| 50 | Test report from a real run | `docs/test-report.md` | Backend 105 tests, frontend 20 tests, coverage from the run |
+| 51 | Screenshots of the working app | `docs/screenshots/` (19 images) | Captured by `scripts/browser-verify.mjs`; run recorded in `docs/browser-verification.md`, 28 of 28 checks |
+| 52 | Database persistence | `docker-compose.yml` named volume | Container restart kept events, bookings and users, and the API still listed them |
+| 53 | No hardcoded secrets in the repository | `backend/.env.example` only; `.env` is ignored | `git ls-files` contains no `.env` or credential file; the only passwords in the tree are test fixtures |
+| 54 | Date filters from the UI reach the API in the format it accepts | `frontend/src/api/endpoints.ts`, `pages/filters.test.tsx` | "sends a date filter as a full ISO timestamp"; the browser run checks the API answers 200 for it |
 
 ## Known gaps and weak spots (honest list)
 
-1. **Screenshots** are not captured. The README lists the screens to capture; the app runs, but I did
-   not view it in a browser, so the visual design is unverified by eye.
-2. **TDD order broke in places.** Cancellation logic was written in the booking phase before its tests.
+1. **TDD order broke in places.** Cancellation logic was written in the booking phase before its tests.
    The admin seed and the server bootstrap were tested after implementation, and one commit
    (`feat: cancel bookings and return the seats (green)`) also contains the seed, server and unit tests
    because `git add backend` staged everything. The history shows this; nothing was amended.
-3. **`401` session clearing** in the client has no dedicated test.
+2. **A real bug shipped and was fixed later.** After a page reload the first API request ran before
+   the token was read, so the app logged the user out. The browser audit found it; a failing test
+   (`sends the stored token on the first request after a reload`) was added first, then
+   `api/client.ts` was changed to read the token at request time. The earlier test suite missed it
+   because MSW does not check the header.
+3. **The started event state is unreachable in the live dashboard.** The list contains upcoming
+   events only, so a started event drops out instead of showing a disabled Book button. The disabled
+   state is covered by a component test.
 4. **Helmet, CORS and the body size limit** have no focused tests.
-5. **Branch coverage** is 82.7% on the backend and 70.9% on the frontend; the targets set in the prompt
+5. **Branch coverage** is 82.7% on the backend and 78.5% on the frontend; the targets set in the prompt
    cover lines, statements and functions.
 6. **Admin UI lists upcoming events only**, matching `GET /api/events`. A started event cannot be
    edited or deleted from the UI, only through the API.
-7. **No browser end-to-end test.** UI flows are tested with React Testing Library and MSW; the real
-   stack is verified by `scripts/verify-e2e.mjs` at the API level plus an SPA shell check.
-8. **No deployment.** The optional live link was not requested.
+7. **No automated deployment.** The optional live link was not requested or created.
+8. **AI chat history is not in the repository.** `prompts/` contains only its README. The original
+   exports must be supplied by the candidate; they cannot be reconstructed.
+9. **No demo data or seed for events.** The database starts empty apart from the admin.
+10. **The auth rate limit is per IP and low by default** (20 requests per 15 minutes,
+    `AUTH_RATE_LIMIT_MAX`). Repeated browser runs in a short window get 429, so the API must be
+    restarted or the limit raised while re-running `scripts/browser-verify.mjs`.
