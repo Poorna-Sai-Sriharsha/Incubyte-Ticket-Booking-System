@@ -1,10 +1,14 @@
 import type { Clock } from '../../shared/clock';
-import { conflict, notFound } from '../../shared/errors';
+import { conflict, notFound, validationError } from '../../shared/errors';
 import { inTransaction } from '../../shared/transaction';
 import type { Connection } from 'mongoose';
 import type { BookingCounter } from '../bookings/booking.repository';
 import { rupeesToMinorUnits } from '../../shared/money';
-import type { CreateEventInput, UpdateEventInput } from './event.schema';
+import type {
+  CreateEventInput,
+  SearchEventsQuery,
+  UpdateEventInput,
+} from './event.schema';
 import type { EventList, EventRecord, EventRepository } from './event.repository';
 
 export interface ListQuery {
@@ -55,6 +59,44 @@ export class EventService {
     const skip = limit > 0 ? (page - 1) * limit : 0;
 
     return this.events.listUpcoming(this.clock.now(), { skip, limit });
+  }
+
+  async search(query: SearchEventsQuery): Promise<EventList> {
+    const dateFrom = query.dateFrom ? new Date(query.dateFrom) : undefined;
+    const dateTo = query.dateTo ? new Date(query.dateTo) : undefined;
+
+    if (dateFrom && dateTo && dateFrom.getTime() > dateTo.getTime()) {
+      throw validationError('dateFrom must be before or equal to dateTo', [
+        { field: 'dateFrom', message: 'dateFrom must be before or equal to dateTo' },
+      ]);
+    }
+
+    if (
+      query.minPrice !== undefined &&
+      query.maxPrice !== undefined &&
+      query.minPrice > query.maxPrice
+    ) {
+      throw validationError('minPrice must be less than or equal to maxPrice', [
+        { field: 'minPrice', message: 'minPrice must be less than or equal to maxPrice' },
+      ]);
+    }
+
+    const limit = query.limit ?? 0;
+    const page = query.page ?? 1;
+
+    return this.events.search(
+      this.clock.now(),
+      {
+        name: query.name,
+        venue: query.venue,
+        category: query.category,
+        dateFrom,
+        dateTo,
+        minPrice: query.minPrice === undefined ? undefined : rupeesToMinorUnits(query.minPrice),
+        maxPrice: query.maxPrice === undefined ? undefined : rupeesToMinorUnits(query.maxPrice),
+      },
+      { skip: limit > 0 ? (page - 1) * limit : 0, limit },
+    );
   }
 
   async update(id: string, input: UpdateEventInput): Promise<EventRecord> {

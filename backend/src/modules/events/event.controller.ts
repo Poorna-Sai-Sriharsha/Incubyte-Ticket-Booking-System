@@ -1,11 +1,25 @@
 import type { Request, Response } from 'express';
 import type { ListQuery } from './event.service';
 import type { EventService } from './event.service';
+import type { SearchEventsQuery } from './event.schema';
+import type { EventList } from './event.repository';
 import { toEventDto } from './event.presenter';
+
+type ListMeta = { total: number; page?: number; limit?: number };
+
+const listPayload = (list: EventList, query: { page?: number; limit?: number }) => {
+  const meta: ListMeta = { total: list.total };
+  if (query.page !== undefined || query.limit !== undefined) {
+    meta.page = query.page ?? 1;
+    meta.limit = query.limit ?? 0;
+  }
+  return { data: list.items.map(toEventDto), meta };
+};
 
 export interface EventController {
   create(req: Request, res: Response): Promise<void>;
   list(_req: Request, res: Response): Promise<void>;
+  search(_req: Request, res: Response): Promise<void>;
   update(req: Request, res: Response): Promise<void>;
   remove(_req: Request, res: Response): Promise<void>;
   addSeats(req: Request, res: Response): Promise<void>;
@@ -19,15 +33,12 @@ export const createEventController = (service: EventService): EventController =>
 
   async list(_req, res) {
     const query = (res.locals.query ?? {}) as ListQuery;
-    const { items, total } = await service.list(query);
+    res.status(200).json(listPayload(await service.list(query), query));
+  },
 
-    const meta: { total: number; page?: number; limit?: number } = { total };
-    if (query.page !== undefined || query.limit !== undefined) {
-      meta.page = query.page ?? 1;
-      meta.limit = query.limit ?? 0;
-    }
-
-    res.status(200).json({ data: items.map(toEventDto), meta });
+  async search(_req, res) {
+    const query = (res.locals.query ?? {}) as SearchEventsQuery;
+    res.status(200).json(listPayload(await service.search(query), query));
   },
 
   async update(req, res) {

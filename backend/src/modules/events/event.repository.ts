@@ -1,4 +1,5 @@
-import mongoose, { type ClientSession } from 'mongoose';
+import mongoose, { type ClientSession, type QueryFilter } from 'mongoose';
+import { escapeRegex } from '../../shared/regex';
 import { EventModel } from './event.model';
 
 export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre';
@@ -35,11 +36,24 @@ export interface EventList {
   total: number;
 }
 
+export interface EventSearchFilter {
+  name?: string;
+  venue?: string;
+  category?: EventCategory;
+  dateFrom?: Date;
+  dateTo?: Date;
+  /** Integer paise. */
+  minPrice?: number;
+  /** Integer paise. */
+  maxPrice?: number;
+}
+
 export interface EventRepository {
   create(input: EventWriteInput & { seatsAvailable: number }): Promise<EventRecord>;
   findById(id: string): Promise<EventRecord | null>;
   findByCode(code: string): Promise<EventRecord | null>;
   listUpcoming(now: Date, options: ListOptions): Promise<EventList>;
+  search(now: Date, filter: EventSearchFilter, options: ListOptions): Promise<EventList>;
   updateById(
     id: string,
     changes: Partial<Omit<EventRecord, 'id' | 'seatsAvailable'>>,
@@ -88,7 +102,30 @@ export class MongoEventRepository implements EventRepository {
   }
 
   async listUpcoming(now: Date, options: ListOptions): Promise<EventList> {
-    const filter = { startsAt: { $gt: now } };
+    return this.find({ startsAt: { $gt: now } }, options);
+  }
+
+  async search(now: Date, filter: EventSearchFilter, options: ListOptions): Promise<EventList> {
+    // Upcoming is always part of the filter, then each optional filter narrows it.
+    const startsAt: Record<string, Date> = { $gt: now };
+    if (filter.dateFrom) startsAt.$gte = filter.dateFrom;
+    if (filter.dateTo) startsAt.$lte = filter.dateTo;
+
+    const query: QueryFilter<unknown> = { startsAt };
+    if (filter.name) query.name = { $regex: escapeRegex(filter.name), $options: 'i' };
+    if (filter.venue) query.venue = { $regex: escapeRegex(filter.venue), $options: 'i' };
+    if (filter.category) query.category = filter.category;
+    if (filter.minPrice !== undefined || filter.maxPrice !== undefined) {
+      const price: Record<string, number> = {};
+      if (filter.minPrice !== undefined) price.$gte = filter.minPrice;
+      if (filter.maxPrice !== undefined) price.$lte = filter.maxPrice;
+      query.ticketPrice = price;
+    }
+
+    return this.find(query, options);
+  }
+
+  private async find(filter: QueryFilter<unknown>, options: ListOptions): Promise<EventList> {
     const query = EventModel.find(filter)
       .sort({ startsAt: 1, _id: 1 })
       .skip(options.skip)

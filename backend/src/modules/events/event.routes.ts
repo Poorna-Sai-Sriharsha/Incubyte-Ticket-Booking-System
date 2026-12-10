@@ -6,6 +6,7 @@ import {
   createEventSchema,
   eventIdParamsSchema,
   listEventsQuerySchema,
+  searchEventsQuerySchema,
   updateEventSchema,
 } from './event.schema';
 import type { EventService } from './event.service';
@@ -32,6 +33,13 @@ export function createEventRouter(deps: {
     authenticate,
     validate({ query: listEventsQuerySchema }),
     controller.list,
+  );
+
+  router.get(
+    '/search',
+    authenticate,
+    validate({ query: searchEventsQuerySchema }),
+    controller.search,
   );
 
   router.put(
