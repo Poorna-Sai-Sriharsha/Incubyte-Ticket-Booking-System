@@ -1,0 +1,72 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink-950: #101026;
+  --color-ink-900: #171735;
+  --color-ink-800: #202046;
+  --color-ink-700: #2b2b5a;
+  --color-ink-600: #3a3a72;
+  --color-amber-brand: #f3ae3f;
+  --color-amber-soft: #ffd48a;
+  --color-cream: #fdf7ec;
+  --color-mist: #b7b4d1;
+  --color-success: #58d3a4;
+  --color-danger: #ff7a7a;
+
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-ink-950 font-sans text-cream antialiased;
+    background-image:
+      radial-gradient(circle at 12% -10%, rgba(243, 174, 63, 0.16), transparent 45%),
+      radial-gradient(circle at 90% 0%, rgba(94, 92, 190, 0.35), transparent 50%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-amber-soft;
+  }
+}
+
+/* Ticket stub edge: a dashed perforation with punched notches. */
+.perforation {
+  position: relative;
+  border-top: 1px dashed rgba(253, 247, 236, 0.28);
+}
+
+.perforation::before,
+.perforation::after {
+  content: '';
+  position: absolute;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: var(--color-ink-950);
+  border: 1px solid rgba(253, 247, 236, 0.12);
+}
+
+.perforation::before {
+  left: -10px;
+}
+
+.perforation::after {
+  right: -10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
