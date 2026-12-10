@@ -22,6 +22,10 @@ export interface UserRepository {
   findByEmail(email: string): Promise<UserRecord | null>;
   findById(id: string): Promise<UserRecord | null>;
   create(input: CreateUserInput): Promise<UserRecord>;
+  updateById(
+    id: string,
+    changes: Partial<Pick<UserRecord, 'name' | 'passwordHash' | 'role'>>,
+  ): Promise<UserRecord>;
 }
 
 type UserDocumentShape = {
@@ -55,5 +59,16 @@ export class MongoUserRepository implements UserRepository {
   async create(input: CreateUserInput): Promise<UserRecord> {
     const document = await UserModel.create(input);
     return toRecord(document.toObject() as UserDocumentShape);
+  }
+
+  async updateById(
+    id: string,
+    changes: Partial<Pick<UserRecord, 'name' | 'passwordHash' | 'role'>>,
+  ): Promise<UserRecord> {
+    const document = await UserModel.findByIdAndUpdate(id, { $set: changes }, { new: true })
+      .lean<UserDocumentShape>()
+      .exec();
+    if (!document) throw new Error('User not found');
+    return toRecord(document);
   }
 }
