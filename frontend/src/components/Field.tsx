@@ -5,12 +5,14 @@ interface FieldShellProps {
   label: string;
   error?: string;
   hint?: string;
+  /** A custom input id, so the label always points at the real control. */
+  id?: string;
   children: (ids: { inputId: string; describedBy?: string }) => ReactNode;
 }
 
-export function Field({ label, error, hint, children }: FieldShellProps) {
-  const id = useId();
-  const inputId = `field-${id}`;
+export function Field({ label, error, hint, id, children }: FieldShellProps) {
+  const generated = useId();
+  const inputId = id ?? `field-${generated}`;
   const errorId = `${inputId}-error`;
   const hintId = `${inputId}-hint`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ');
@@ -46,10 +48,10 @@ export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export function TextField({ label, error, hint, id, ...props }: TextFieldProps) {
   return (
-    <Field label={label} error={error} hint={hint}>
+    <Field label={label} error={error} hint={hint} id={id}>
       {({ inputId, describedBy }) => (
         <input
-          id={id ?? inputId}
+          id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={inputClasses}
@@ -66,9 +68,9 @@ export interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement
   hint?: string;
 }
 
-export function SelectField({ label, error, hint, children, ...props }: SelectFieldProps) {
+export function SelectField({ label, error, hint, id, children, ...props }: SelectFieldProps) {
   return (
-    <Field label={label} error={error} hint={hint}>
+    <Field label={label} error={error} hint={hint} id={id}>
       {({ inputId, describedBy }) => (
         <select
           id={inputId}
