@@ -27,8 +27,9 @@ describe('event filters', () => {
     expect(await screen.findByText('Indie Night')).toBeInTheDocument();
   });
 
-  it('sends a date filter as a full ISO timestamp', async () => {
+  it('sends a date filter as the user\'s local day', async () => {
     const requested: string[] = [];
+    const localMidnight = new Date(2026, 11, 17, 0, 0, 0, 0).toISOString();
     server.use(
       http.get('/api/events/search', ({ request }) => {
         requested.push(request.url);
@@ -42,7 +43,7 @@ describe('event filters', () => {
 
     await waitFor(() =>
       expect(
-        requested.some((url) => url.includes('dateFrom=2026-12-17T00%3A00%3A00.000Z')),
+        requested.some((url) => url.includes(`dateFrom=${encodeURIComponent(localMidnight)}`)),
       ).toBe(true),
     );
   });

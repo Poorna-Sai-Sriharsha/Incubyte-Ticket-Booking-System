@@ -2,7 +2,7 @@ import type { Connection } from 'mongoose';
 import type { Clock } from '../../shared/clock';
 import { conflict, forbidden, notFound } from '../../shared/errors';
 import { inTransaction } from '../../shared/transaction';
-import type { EventRepository } from '../events/event.repository';
+import type { EventRecord, EventRepository } from '../events/event.repository';
 import type { BookingRecord, BookingRepository } from './booking.repository';
 
 export interface BookingServiceDeps {
@@ -15,6 +15,8 @@ export interface BookingServiceDeps {
 export interface BookingWithPermission {
   booking: BookingRecord;
   canCancel: boolean;
+  /** Live event, or null when the event has been deleted and the snapshot is all that is left. */
+  event: EventRecord | null;
 }
 
 export class BookingService {
@@ -72,17 +74,22 @@ export class BookingService {
     const { items, total } = await this.bookings.listByUser(userId);
     const now = this.clock.now();
 
-    // The live event decides `canCancel`; the snapshot only describes the booking.
+    // The live event decides `canCancel` and supplies the displayed details; the
+    // snapshot is only a fallback, so history stays readable after a deletion.
     const events = await this.events.findByIds([...new Set(items.map((item) => item.eventId))]);
-    const startsAtById = new Map(events.map((event) => [event.id, event.startsAt]));
+    const eventById = new Map(events.map((event) => [event.id, event]));
 
     return {
-      items: items.map((booking) => ({
-        booking,
-        canCancel:
-          booking.status === 'confirmed' &&
-          (startsAtById.get(booking.eventId)?.getTime() ?? 0) > now.getTime(),
-      })),
+      items: items.map((booking) => {
+        const event = eventById.get(booking.eventId) ?? null;
+        return {
+          booking,
+          event,
+          canCancel:
+            booking.status === 'confirmed' &&
+            (event?.startsAt.getTime() ?? 0) > now.getTime(),
+        };
+      }),
       total,
     };
   }

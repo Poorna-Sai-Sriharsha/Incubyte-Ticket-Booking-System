@@ -34,11 +34,15 @@ export const authApi = {
 /** Date inputs give YYYY-MM-DD; the API needs ISO 8601 with a timezone. */
 const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The filter days are the user's local days, so build the bounds in local time. */
 const toApiValue = (key: string, value: string): string => {
   if (!dateOnly.test(value)) return value;
-  if (key === 'dateFrom') return `${value}T00:00:00.000Z`;
-  if (key === 'dateTo') return `${value}T23:59:59.999Z`;
-  return value;
+  const [year, month, day] = value.split('-');
+  const isEnd = key === 'dateTo';
+  const local = isEnd
+    ? new Date(Number(year), Number(month) - 1, Number(day), 23, 59, 59, 999)
+    : new Date(Number(year), Number(month) - 1, Number(day), 0, 0, 0, 0);
+  return local.toISOString();
 };
 
 const toQuery = (filters: EventFilters): string => {
@@ -51,8 +55,9 @@ const toQuery = (filters: EventFilters): string => {
 };
 
 export const eventsApi = {
-  list: (page = 1, limit = 50) =>
-    apiRequest<Wrapped<EventItem[]>>(`/events?page=${page}&limit=${limit}`).then((response) => ({
+  /** No page or limit: the API returns every upcoming event. */
+  list: () =>
+    apiRequest<Wrapped<EventItem[]>>('/events').then((response) => ({
       data: response.data,
       meta: response.meta ?? { total: response.data.length },
     })),

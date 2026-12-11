@@ -1,4 +1,5 @@
 import { minorUnitsToRupees } from '../../shared/money';
+import type { EventRecord } from '../events/event.repository';
 import type { BookingRecord } from './booking.repository';
 
 export interface BookingDto {
@@ -14,15 +15,20 @@ export interface BookingDto {
   canCancel: boolean;
 }
 
-export const toBookingDto = (booking: BookingRecord, canCancel: boolean): BookingDto => ({
+/** Uses the live event when it exists, otherwise the snapshot taken at booking time. */
+export const toBookingDto = (
+  booking: BookingRecord,
+  canCancel: boolean,
+  liveEvent?: EventRecord | null,
+): BookingDto => ({
   id: booking.id,
   userId: booking.userId,
   event: {
     id: booking.eventId,
-    code: booking.eventSnapshot.code,
-    name: booking.eventSnapshot.name,
-    venue: booking.eventSnapshot.venue,
-    startsAt: booking.eventSnapshot.startsAt.toISOString(),
+    code: liveEvent?.code ?? booking.eventSnapshot.code,
+    name: liveEvent?.name ?? booking.eventSnapshot.name,
+    venue: liveEvent?.venue ?? booking.eventSnapshot.venue,
+    startsAt: (liveEvent?.startsAt ?? booking.eventSnapshot.startsAt).toISOString(),
   },
   tickets: booking.tickets,
   unitPrice: minorUnitsToRupees(booking.unitPrice),

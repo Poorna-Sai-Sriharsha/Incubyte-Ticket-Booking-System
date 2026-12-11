@@ -189,6 +189,51 @@ describe('booking price and history', () => {
     ]);
   });
 
+  it('shows the live event details and falls back to the snapshot once the event is deleted', async () => {
+    const { app, userAuth, adminAuth, eventId } = await setup(10);
+    const booked = await request(app)
+      .post(`/api/events/${eventId}/book`)
+      .set('Authorization', userAuth)
+      .send({ tickets: 2 })
+      .expect(201);
+
+    await request(app)
+      .put(`/api/events/${eventId}`)
+      .set('Authorization', adminAuth)
+      .send({ name: 'Renamed Night', venue: 'New Hall', startsAt: at(20) })
+      .expect(200);
+
+    const live = await request(app)
+      .get('/api/bookings/me')
+      .set('Authorization', userAuth)
+      .expect(200);
+
+    expect(live.body.data[0].event).toMatchObject({
+      name: 'Renamed Night',
+      venue: 'New Hall',
+    });
+    expect(live.body.data[0].event.startsAt).not.toBe(booked.body.data.event.startsAt);
+
+    await request(app)
+      .post(`/api/bookings/${booked.body.data.id}/cancel`)
+      .set('Authorization', userAuth)
+      .expect(200);
+    await request(app)
+      .delete(`/api/events/${eventId}`)
+      .set('Authorization', adminAuth)
+      .expect(204);
+
+    const snapshot = await request(app)
+      .get('/api/bookings/me')
+      .set('Authorization', userAuth)
+      .expect(200);
+
+    expect(snapshot.body.data[0].event).toMatchObject({
+      name: 'Indie Night',
+      venue: 'Phoenix Arena',
+    });
+  });
+
   it('lists only the bookings of the logged-in user, newest first', async () => {
     const { app, eventId } = await setup(10);
     const otherToken = await registerAndToken(app, 'other-buyer@example.com');

@@ -21,7 +21,7 @@ export const createBookingController = (service: BookingService): BookingControl
     const user = getCurrentUser(res);
     const { items, total } = await service.listMine(user.id);
     res.status(200).json({
-      data: items.map(({ booking, canCancel }) => toBookingDto(booking, canCancel)),
+      data: items.map(({ booking, canCancel, event }) => toBookingDto(booking, canCancel, event)),
       meta: { total },
     });
   },
