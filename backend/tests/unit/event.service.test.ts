@@ -204,8 +204,16 @@ describe('EventService.list and search', () => {
 
 describe('EventService.addSeats', () => {
   it('reports a missing event', async () => {
-    const service = makeService({ addSeats: async () => null });
+    const service = makeService({ addSeats: async () => null, findById: async () => null });
 
     await expect(service.addSeats(event.id, 5)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('reports the seat cap when the event exists', async () => {
+    const service = makeService({ addSeats: async () => null, findById: async () => event });
+
+    await expect(service.addSeats(event.id, 5)).rejects.toMatchObject({
+      code: 'SEAT_LIMIT_EXCEEDED',
+    });
   });
 });

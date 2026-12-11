@@ -1,6 +1,7 @@
 import mongoose, { type ClientSession, type QueryFilter } from 'mongoose';
 import { escapeRegex } from '../../shared/regex';
 import { EventModel } from './event.model';
+import { MAX_SEATS } from './event.schema';
 
 export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre';
 
@@ -201,10 +202,11 @@ export class MongoEventRepository implements EventRepository {
     await EventModel.updateOne({ _id: id }, { $inc: { seatsAvailable: tickets } }, { session }).exec();
   }
 
+  /** Atomic cap: the update only applies when the new total stays at or below MAX_SEATS. */
   async addSeats(id: string, seats: number): Promise<EventRecord | null> {
     if (!mongoose.isValidObjectId(id)) return null;
-    const document = await EventModel.findByIdAndUpdate(
-      id,
+    const document = await EventModel.findOneAndUpdate(
+      { _id: id, seatsAvailable: { $lte: MAX_SEATS - seats } },
       { $inc: { seatsAvailable: seats } },
       { new: true },
     )

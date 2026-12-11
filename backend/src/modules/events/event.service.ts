@@ -4,6 +4,7 @@ import { inTransaction } from '../../shared/transaction';
 import type { Connection } from 'mongoose';
 import type { BookingCounter } from '../bookings/booking.repository';
 import { rupeesToMinorUnits } from '../../shared/money';
+import { MAX_SEATS } from './event.schema';
 import type {
   CreateEventInput,
   SearchEventsQuery,
@@ -149,7 +150,10 @@ export class EventService {
 
   async addSeats(id: string, seats: number): Promise<EventRecord> {
     const updated = await this.events.addSeats(id, seats);
-    if (!updated) throw notFound('Event not found');
-    return updated;
+    if (updated) return updated;
+
+    // The update can miss for two reasons: no such event, or the seat cap.
+    if (!(await this.events.findById(id))) throw notFound('Event not found');
+    throw conflict('SEAT_LIMIT_EXCEEDED', `An event cannot hold more than ${MAX_SEATS} seats`);
   }
 }

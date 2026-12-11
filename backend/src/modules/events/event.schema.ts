@@ -23,7 +23,10 @@ const ticketPriceSchema = z
 
 const startsAtSchema = z.iso.datetime({ offset: true, error: 'Use an ISO 8601 date with a timezone' });
 
-const seatsSchema = z.number().int('Seats must be a whole number').min(0).max(100_000);
+/** One event can never hold more than this, however often seats are added. */
+export const MAX_SEATS = 100_000;
+
+const seatsSchema = z.number().int('Seats must be a whole number').min(0).max(MAX_SEATS);
 
 export const createEventSchema = z.strictObject({
   code: codeSchema,
