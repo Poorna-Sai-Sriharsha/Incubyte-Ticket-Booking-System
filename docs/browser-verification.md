@@ -9,9 +9,8 @@ Run it with Playwright installed:
 node scripts/browser-verify.mjs
 ```
 
-Screenshots are written to `docs/screenshots/`. The auth routes are rate limited to a small number
-of requests per 15 minutes, so repeated runs in a short window are answered with 429; restart the
-API (or wait) before another run.
+Screenshots are written to `docs/screenshots/`. The auth routes are rate limited to 20 requests
+per 15 minutes, so repeated runs in a short window get 429; restart the API before another run.
 
 ```text
 SHOT  01-sign-in.png
@@ -34,7 +33,6 @@ SHOT  09-admin-delete-confirm.png
 PASS  Admin deleted an event
 PASS  Dashboard shows upcoming events  [2 cards]
 PASS  Sold out event has a disabled Book control
-PASS  Started events do not appear in the upcoming list
 SHOT  10-dashboard.png
 PASS  Typing a filter calls the search endpoint
 PASS  The URL keeps the filter  [http://127.0.0.1:5173/?name=fusion]
@@ -42,6 +40,7 @@ PASS  Filtering narrows the list  [1 of 2]
 SHOT  11-filters.png
 PASS  The date filter is accepted by the API  [HTTP 200]
 PASS  A valid date filter shows no error state
+PASS  The Events link clears the filter form
 PASS  Booking total follows the ticket count  [₹1,500.00]
 SHOT  12-booking-dialog.png
 SHOT  13-booking-toast.png
@@ -65,6 +64,5 @@ PASS  No browser console errors
 **28/28 browser checks passed.**
 ```
 
-Note: the upcoming list excludes events that already started, so a started event leaves the
-list instead of showing a disabled button. The disabled "Started" state is covered by the
-component test `disables Book for an event that already started`.
+Note: a past start time is now refused, so the run no longer creates a started event. The disabled
+"Started" state is covered by the component test `disables Book for an event that already started`.

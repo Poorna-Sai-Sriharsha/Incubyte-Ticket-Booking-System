@@ -213,13 +213,8 @@ const main = async () => {
       seatsAvailable: 5,
     },
   });
-  const pastBooking = await request(`/events/${pastEvent.body?.data?.id}/book`, {
-    method: 'POST',
-    token: userToken,
-    body: { tickets: 1 },
-  });
-  check('A started event cannot be booked', pastBooking.status, 409);
-  check('Started booking uses the EVENT_STARTED code', pastBooking.body?.error?.code, 'EVENT_STARTED');
+  check('A past start time is rejected', pastEvent.status, 400);
+  check('A past start time uses the validation code', pastEvent.body?.error?.code, 'VALIDATION_ERROR');
 
   const mine = await request('/bookings/me', { token: userToken });
   check('My bookings are listed', mine.status, 200);

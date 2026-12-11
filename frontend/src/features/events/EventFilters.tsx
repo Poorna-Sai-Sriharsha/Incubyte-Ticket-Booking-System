@@ -33,11 +33,14 @@ export function EventFilters({ initial, onApply }: EventFiltersProps) {
   const [filters, setFilters] = useState<Filters>(initial);
 
   // The URL is the source of truth, so a navigation that drops the query (the
-  // Events link, Back) also resets the form fields.
+  // Events link, Back) also resets the form fields. Adjusting state during render
+  // is the documented pattern for this and avoids an extra effect.
   const initialKey = JSON.stringify(initial);
-  useEffect(() => {
-    setFilters(JSON.parse(initialKey) as Filters);
-  }, [initialKey]);
+  const [syncedKey, setSyncedKey] = useState(initialKey);
+  if (syncedKey !== initialKey) {
+    setSyncedKey(initialKey);
+    setFilters(initial);
+  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => onApply(filters), 350);

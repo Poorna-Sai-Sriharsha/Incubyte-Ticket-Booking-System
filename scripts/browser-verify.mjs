@@ -160,17 +160,6 @@ const main = async () => {
   };
   await createEvent(page, soldOut);
 
-  const started = {
-    code: `PAST-${stamp}`,
-    name: `Yesterday Session ${stamp}`,
-    venue: 'Old Cinema',
-    category: 'sports',
-    startsAt: localDateTime(new Date(Date.now() - 2 * 86_400_000)),
-    price: 200,
-    seats: 20,
-  };
-  await createEvent(page, started);
-
   const disposable = {
     code: `DROP-${stamp}`,
     name: `Disposable Show ${stamp}`,
@@ -223,12 +212,6 @@ const main = async () => {
     'Sold out event has a disabled Book control',
     await page.getByRole('button', { name: 'Sold out' }).first().isDisabled(),
   );
-  // The list contains upcoming events only, so a started event drops out instead of
-  // showing a disabled button. The disabled Started state is covered by a component test.
-  check(
-    'Started events do not appear in the upcoming list',
-    (await page.getByRole('button', { name: 'Started' }).count()) === 0,
-  );
   await waitForToastsToClear(page);
   await shot(page, '10-dashboard.png');
 
@@ -262,6 +245,14 @@ const main = async () => {
   check(
     'A valid date filter shows no error state',
     (await page.getByRole('alert').count()) === 0,
+  );
+
+  await page.getByRole('link', { name: 'Events' }).click();
+  await page.waitForTimeout(800);
+  check(
+    'The Events link clears the filter form',
+    (await page.getByLabel('Name').inputValue()) === '' &&
+      !page.url().includes('dateFrom'),
   );
 
   await page.getByRole('button', { name: 'Clear filters' }).click();

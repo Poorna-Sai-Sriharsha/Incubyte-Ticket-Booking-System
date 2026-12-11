@@ -17,10 +17,10 @@ node scripts/browser-verify.mjs    # Chromium via Playwright
 | --- | --- |
 | Backend type-check (`tsc --noEmit`) | pass, exit 0 |
 | Backend lint (ESLint) | pass, exit 0 |
-| Backend tests (Vitest, 12 files) | **105 passed** |
+| Backend tests (Vitest, 12 files) | **112 passed** |
 | Frontend type-check | pass, exit 0 |
 | Frontend lint | pass, exit 0 |
-| Frontend tests (Vitest, 6 files) | **20 passed** |
+| Frontend tests (Vitest, 6 files) | **22 passed** |
 | Frontend production build | pass, 327 kB JS / 22 kB CSS |
 | `npm audit` backend | 0 vulnerabilities |
 | `npm audit` frontend | 0 vulnerabilities |
@@ -32,8 +32,8 @@ node scripts/browser-verify.mjs    # Chromium via Playwright
 
 | Suite | Lines | Statements | Branches | Functions |
 | --- | --- | --- | --- | --- |
-| Backend (target 90% lines) | 96.4% | 92.9% | 82.7% | 99.1% |
-| Frontend (target 80% lines) | 85.2% | 70.5% | 79.3% | 86.4% |
+| Backend (target 90% lines) | 96.8% | 93.5% | 85.2% | 99.1% |
+| Frontend (target 80% lines) | 85.9% | 71.2% | 79.4% | 87.1% |
 
 The three services (auth, events, bookings) are at 100% lines.
 

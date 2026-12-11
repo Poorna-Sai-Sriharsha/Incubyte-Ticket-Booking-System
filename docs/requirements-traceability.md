@@ -39,13 +39,13 @@ proves it. Tests are named as they appear in the suites.
 | 32 | Same login error for unknown email and wrong password | `auth.service.ts` `login` | "gives the same error for an unknown email and a wrong password" (compares the whole body) |
 | 33 | JWT secret from env, pinned algorithm, refuses bad config | `config/env.ts`, `modules/auth/token.ts` | `tests/unit/config.test.ts` (5 tests), "rejects a token with a bad signature" |
 | 34 | Rate limit on auth routes, 429 | `middleware/rateLimit.ts` | "returns 429 once the limit is passed" |
-| 35 | Helmet, CORS allow-list, body size limit | `app.ts` | Covered indirectly by every HTTP test; no dedicated unit test (limits are exercised only by the running stack) |
+| 35 | Helmet, CORS allow-list, body size limit | `app.ts`, `middleware/errorHandler.ts` | Helmet has no focused test; "returns 403 for a disallowed origin" and "returns 413 when the body is over the limit" |
 | 36 | Prevent NoSQL injection and escape search text | `shared/regex.ts`, `escapeRegex` in `search` | "treats regular expression characters as plain text" |
 | 37 | Register page and login page | `pages/LoginPage.tsx`, `pages/RegisterPage.tsx` | "signs in and shows the dashboard", "shows the server message for wrong credentials", "links a field error from the server to the form" |
-| 38 | Dashboard of upcoming events | `pages/DashboardPage.tsx`, `features/events/EventCard.tsx` | "shows the running total while choosing tickets" and the empty/loading states in `filters.test.tsx` |
+| 38 | Dashboard of all upcoming events | `pages/DashboardPage.tsx`, `features/events/EventCard.tsx`, `api/endpoints.ts` | "shows every upcoming event when there are more than 50", "shows the running total while choosing tickets", empty and loading states in `filters.test.tsx` |
 | 39 | Search and filter UI, kept in the URL, debounced | `features/events/EventFilters.tsx`, `DashboardPage` | "debounces typing and asks the search endpoint with the URL filters" |
 | 40 | Book button with ticket picker and total; disabled when sold out or started | `EventCard.tsx`, `BookDialog.tsx` | "disables Book for a sold out event", "disables Book for an event that already started", "shows the running total while choosing tickets", "confirms a booking and announces it". In the live app a started event leaves the upcoming list, so the disabled started state is only reachable through the component test |
-| 41 | My bookings with Cancel only where allowed | `pages/MyBookingsPage.tsx` | "offers Cancel only where canCancel is true", "cancels a booking and reports the returned seats" |
+| 41 | My bookings with live event details and Cancel only where allowed | `pages/MyBookingsPage.tsx`, `booking.service.ts`, `booking.presenter.ts` | "offers Cancel only where canCancel is true", "cancels a booking and reports the returned seats", "shows the live event details and falls back to the snapshot once the event is deleted" |
 | 42 | Admin UI: add, edit, delete, add seats, confirm delete | `pages/AdminPage.tsx`, `features/admin/*` | `admin-actions.test.tsx` (3 tests), `admin.test.tsx` (hides admin from a normal user, sends a signed-out visitor to sign in) |
 | 43 | Keyboard accessible dialogs: focus trap, Escape, focus return | `components/Dialog.tsx` | "closes the dialog on Escape and returns focus to the Book control" |
 | 44 | Toasts announced to screen readers | `components/Toaster.tsx` (`aria-live`) | Toast text asserted in booking, cancel and admin tests |
@@ -54,29 +54,37 @@ proves it. Tests are named as they appear in the suites.
 | 47 | Tests use a real MongoDB engine as a replica set | `tests/setup/test-db.ts` | All integration suites |
 | 48 | Build, lint and type-check clean | `package.json` scripts | `npm run typecheck`, `npm run lint`, `npm run build` all exit 0 |
 | 49 | README with setup, API, assumptions, AI usage, screenshots | `README.md` | This file and `docs/test-report.md` |
-| 50 | Test report from a real run | `docs/test-report.md` | Backend 105 tests, frontend 20 tests, coverage from the run |
+| 50 | Test report from a real run | `docs/test-report.md` | Backend 112 tests, frontend 22 tests, coverage from the run |
 | 51 | Screenshots of the working app | `docs/screenshots/` (19 images) | Captured by `scripts/browser-verify.mjs`; run recorded in `docs/browser-verification.md`, 28 of 28 checks |
 | 52 | Database persistence | `docker-compose.yml` named volume | Container restart kept events, bookings and users, and the API still listed them |
 | 53 | No hardcoded secrets in the repository | `backend/.env.example` only; `.env` is ignored | `git ls-files` contains no `.env` or credential file; the only passwords in the tree are test fixtures |
-| 54 | Date filters from the UI reach the API in the format it accepts | `frontend/src/api/endpoints.ts`, `pages/filters.test.tsx` | "sends a date filter as a full ISO timestamp"; the browser run checks the API answers 200 for it |
+| 54 | Date filters from the UI reach the API in the format it accepts | `frontend/src/api/endpoints.ts`, `pages/filters.test.tsx` | "sends a date filter as the user's local day"; the browser run checks the API answers 200 for it |
+| 55 | A past start time is refused, and an empty update is refused | `event.service.ts`, `event.schema.ts` | "rejects a start time in the past", "rejects an empty update" |
+| 56 | Event reads inside a transaction use the session | `event.repository.ts`, `booking.service.ts` | "reads the event inside the transaction session", "reads the event inside the transaction session on cancel" |
+| 57 | The Events link clears the filters | `features/events/EventFilters.tsx`, `pages/DashboardPage.tsx` | "clears the filters when the Events link is clicked" |
+| 58 | Oversized bodies and bad origins do not return 500 | `app.ts`, `middleware/errorHandler.ts` | "returns 413 when the body is over the limit", "returns 403 for a disallowed origin" |
 
 ## Known gaps and weak spots (honest list)
 
 1. **TDD order broke in places.** Cancellation logic was written in the booking phase before its tests.
    The admin seed and the server bootstrap were tested after implementation, and one commit
    (`feat: cancel bookings and return the seats (green)`) also contains the seed, server and unit tests
-   because `git add backend` staged everything. The history shows this; nothing was amended.
+   because `git add backend` staged everything. The frontend screens and their tests arrived together
+   in `feat: box office dashboard, bookings and admin screens`, and the history has no `refactor:`
+   commits. The history shows this; nothing was amended or reordered.
 2. **A real bug shipped and was fixed later.** After a page reload the first API request ran before
    the token was read, so the app logged the user out. The browser audit found it; a failing test
    (`sends the stored token on the first request after a reload`) was added first, then
    `api/client.ts` was changed to read the token at request time. The earlier test suite missed it
    because MSW does not check the header.
 3. **The started event state is unreachable in the live dashboard.** The list contains upcoming
-   events only, so a started event drops out instead of showing a disabled Book button. The disabled
-   state is covered by a component test.
-4. **Helmet, CORS and the body size limit** have no focused tests.
-5. **Branch coverage** is 82.7% on the backend and 78.5% on the frontend; the targets set in the prompt
+   events only, and the API now refuses to create an event in the past, so no event can show the
+   disabled Started button. The state is covered by a component test only.
+4. **Helmet** has no focused test. The CORS and body size limits are tested at the app level.
+5. **Branch coverage** is 85.2% on the backend and 79.4% on the frontend; the targets set in the prompt
    cover lines, statements and functions.
+6. **No live deployment** was made, so the production server binding (`127.0.0.1`) and moving `tsx`
+   out of dev dependencies are still open items for a deploy.
 6. **Admin UI lists upcoming events only**, matching `GET /api/events`. A started event cannot be
    edited or deleted from the UI, only through the API.
 7. **No automated deployment.** The optional live link was not requested or created.

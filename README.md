@@ -1,8 +1,13 @@
 # Event Ticket Booking System
 
 A full-stack box office: admins publish events, people book seats, cancel before the show starts and
-see their history. Built for the Incubyte TDD kata with a red → green → integrate → refactor loop and
-a commit history that shows each step.
+see their history. Built for the Incubyte TDD kata.
+
+The commit history is not a clean red → green loop everywhere. The backend phases have a failing test
+commit before the green code commit. The frontend screens and their tests arrived in one commit. The
+cancellation code was written before its test commit. There are no `refactor:` commits. The
+[traceability file](docs/requirements-traceability.md) lists these deviations, and the history was not
+rewritten to hide them.
 
 - **Backend:** Node.js, TypeScript (strict), Express 5, MongoDB + Mongoose, Zod, JWT, bcrypt.
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query.
@@ -14,7 +19,8 @@ a commit history that shows each step.
 - Admins create, edit, delete events and add seats.
 - Everyone signed in can list upcoming events, search and filter them, and book tickets.
 - Seats are reserved atomically, so parallel bookings cannot oversell.
-- A booking stores a snapshot of the event and the price at the time of booking.
+- A booking stores a snapshot of the event and the price at the time of booking. My Bookings
+  shows the live event details while the event exists, and the snapshot after the event is deleted.
 - A booking is cancellable once, by its owner, before the event starts. Cancel returns the seats.
 - Deleting an event with confirmed bookings is refused. Cancelled history survives deletion.
 
@@ -79,7 +85,8 @@ case-insensitive. Reversed ranges are rejected. Malformed ids return 400.
 
 ## Setup and run
 
-Requirements: Node.js 20 or newer (developed with Node 26), npm, Docker.
+Requirements: Node.js 22.22.2 or newer, 24.15 or newer, or 26 or newer (developed and tested with
+26.14.0), npm, Docker. The older 20.x line does not work with the installed Vite and Vitest versions.
 
 ### 1. MongoDB
 
@@ -224,8 +231,9 @@ browser run created its own events and bookings. The full run is recorded in
 
 Facts from the work in this repository, with no reflection added:
 
-- **Tools used:** Freebuff (the Buffy coding agent) for both sessions. Playwright was used to drive
-  Chromium for the browser checks and screenshots.
+- **Tools used:** Freebuff (the Buffy coding agent) for every session in this repository.
+  Playwright was used to drive Chromium for the browser checks and screenshots. No Claude session
+  wrote code or documents here; the reviewer's master prompt was supplied by the candidate.
 - **What the AI did:** scaffolded the repository and configuration; wrote failing tests before the
   code for the backend phases and the frontend screens; wrote the API, the UI, the end-to-end script,
   the browser script and the documentation drafts.
@@ -233,6 +241,10 @@ Facts from the work in this repository, with no reflection added:
   because the first API request ran before the token was read. It added a failing frontend test
   (`sends the stored token on the first request after a reload`), moved the token read to request
   time, and the test now passes.
+- **What the AI changed after the review:** it fixed seven defects with a failing test first in each
+  case: all upcoming events load, My Bookings shows live details, date filters use the local day,
+  413 and 403 instead of 500, past start times and empty updates are refused, transaction reads use
+  the session, and the Events link resets the filters.
 - **Verification the AI ran:** backend and frontend suites, type-check, lint, production build,
   `npm audit`, the API end-to-end script, the Playwright browser run, and a MongoDB restart check.
 - **Human work still required:** review every file, capture your own view of the running app if you

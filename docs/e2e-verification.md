@@ -26,8 +26,8 @@ API: http://127.0.0.1:4000/api · SPA: http://127.0.0.1:5173
 | PASS | Booking more tickets than seats is rejected | 409 |
 | PASS | Failed booking leaves the seats unchanged | 3 |
 | PASS | A string ticket count is rejected | 400 |
-| PASS | A started event cannot be booked | 409 |
-| PASS | Started booking uses the EVENT_STARTED code | EVENT_STARTED |
+| PASS | A past start time is rejected | 400 |
+| PASS | A past start time uses the validation code | VALIDATION_ERROR |
 | PASS | My bookings are listed | 200 |
 | PASS | canCancel is true before the start | true |
 | PASS | Cancelling another user's booking is refused | 403 |
@@ -43,7 +43,7 @@ API: http://127.0.0.1:4000/api · SPA: http://127.0.0.1:5173
 | PASS | Admin updates an event | 200 |
 | PASS | Delete without confirmed bookings succeeds | 204 |
 | PASS | Deleting a missing event returns 404 | 404 |
-| PASS | Cancelled history survives the event deletion | E2E-1796926937418-A |
+| PASS | Cancelled history survives the event deletion | E2E-1796980932980-A |
 | PASS | Events require a token | 401 |
 | PASS | SPA serves the app shell | 200 |
 | PASS | SPA mounts React | true |
