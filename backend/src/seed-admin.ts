@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import { loadConfig } from './config/env';
-import { seedAdmin } from './modules/auth/admin-seed';
+import { MAX_PASSWORD_BYTES, seedAdmin } from './modules/auth/admin-seed';
 import { MongoUserRepository } from './modules/auth/user.repository';
 
 const email = process.env.ADMIN_EMAIL;
@@ -14,6 +14,9 @@ async function main(): Promise<void> {
   }
   if (password.length < 8) {
     throw new Error('ADMIN_PASSWORD must be at least 8 characters');
+  }
+  if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+    throw new Error(`ADMIN_PASSWORD must be at most ${MAX_PASSWORD_BYTES} bytes`);
   }
 
   const config = loadConfig();
