@@ -94,6 +94,20 @@ describe('event dashboard', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('ties the ticket label to the ticket input', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Book tickets' }));
+
+    const input = screen.getByLabelText('Number of tickets');
+    expect(input).toHaveAttribute('id', 'tickets');
+    expect(screen.getByText('Number of tickets')).toHaveAttribute('for', 'tickets');
+
+    await user.click(screen.getByText('Number of tickets'));
+    expect(input).toHaveFocus();
+  });
+
   it('closes the dialog on Escape and returns focus to the Book control', async () => {
     const user = userEvent.setup();
     server.use(

@@ -81,7 +81,7 @@ proves it. Tests are named as they appear in the suites.
    events only, and the API now refuses to create an event in the past, so no event can show the
    disabled Started button. The state is covered by a component test only.
 4. **Helmet** has no focused test. The CORS and body size limits are tested at the app level.
-5. **Branch coverage** is 85.2% on the backend and 79.4% on the frontend; the targets set in the prompt
+5. **Branch coverage** is 85.2% on the backend and 71.2% on the frontend; the targets set in the prompt
    cover lines, statements and functions.
 6. **No live deployment** was made, so the production server binding (`127.0.0.1`) and moving `tsx`
    out of dev dependencies are still open items for a deploy.

@@ -353,6 +353,33 @@ describe('POST /api/events/:id/add-seats', () => {
     expect(response.body.data.seatsAvailable).toBe(75);
   });
 
+  it('keeps the total capacity at 100000 seats across repeated additions', async () => {
+    const { app, auth } = await setup();
+    const created = await request(app)
+      .post('/api/events')
+      .set('Authorization', auth)
+      .send(eventBody({ seatsAvailable: 90_000 }))
+      .expect(201);
+    const id = created.body.data.id as string;
+
+    const first = await request(app)
+      .post(`/api/events/${id}/add-seats`)
+      .set('Authorization', auth)
+      .send({ seats: 10_000 });
+    const over = await request(app)
+      .post(`/api/events/${id}/add-seats`)
+      .set('Authorization', auth)
+      .send({ seats: 20_000 });
+
+    expect(first.status).toBe(200);
+    expect(first.body.data.seatsAvailable).toBe(100_000);
+    expect(over.status).toBe(409);
+    expect(over.body.error.code).toBe('SEAT_LIMIT_EXCEEDED');
+
+    const list = await request(app).get('/api/events').set('Authorization', auth);
+    expect(list.body.data[0].seatsAvailable).toBe(100_000);
+  });
+
   it('rejects zero or fractional seats', async () => {
     const { app, auth } = await setup();
     const created = await request(app)

@@ -81,6 +81,22 @@ describe('POST /api/auth/login', () => {
     expect(response.body.data.user).toMatchObject({ email: 'asha@example.com', role: 'user' });
   });
 
+  it('rejects a password longer than 72 bytes instead of matching its prefix', async () => {
+    const { app } = createTestApp();
+    const password = 'x'.repeat(72);
+    await request(app)
+      .post('/api/auth/register')
+      .send({ ...registerBody, password })
+      .expect(201);
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'asha@example.com', password: `${password}extra` });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('gives the same error for an unknown email and a wrong password', async () => {
     const { app } = createTestApp();
     await request(app).post('/api/auth/register').send(registerBody).expect(201);

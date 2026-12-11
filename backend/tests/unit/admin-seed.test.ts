@@ -48,6 +48,19 @@ describe('seedAdmin', () => {
     expect(await verifyPassword('admin-password-1', admin.passwordHash)).toBe(true);
   });
 
+  it('rejects a password longer than 72 bytes', async () => {
+    const users = new FakeUserRepository();
+
+    await expect(
+      seedAdmin(users, {
+        name: 'Box Office Admin',
+        email: 'admin@example.com',
+        password: 'x'.repeat(73),
+      }),
+    ).rejects.toThrow(/72 bytes/);
+    expect(users.users.size).toBe(0);
+  });
+
   it('updates the same account when it runs again', async () => {
     const users = new FakeUserRepository();
     const input = {

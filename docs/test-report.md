@@ -33,7 +33,7 @@ node scripts/browser-verify.mjs    # Chromium via Playwright
 | Suite | Lines | Statements | Branches | Functions |
 | --- | --- | --- | --- | --- |
 | Backend (target 90% lines) | 96.8% | 93.5% | 85.2% | 99.1% |
-| Frontend (target 80% lines) | 85.9% | 71.2% | 79.4% | 87.1% |
+| Frontend (target 80% lines) | 87.1% | 85.9% | 71.2% | 79.4% |
 
 The three services (auth, events, bookings) are at 100% lines.
 
