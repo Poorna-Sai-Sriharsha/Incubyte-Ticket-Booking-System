@@ -54,8 +54,8 @@ proves it. Tests are named as they appear in the suites.
 | 47 | Tests use a real MongoDB engine as a replica set | `tests/setup/test-db.ts` | All integration suites |
 | 48 | Build, lint and type-check clean | `package.json` scripts | `npm run typecheck`, `npm run lint`, `npm run build` all exit 0 |
 | 49 | README with setup, API, assumptions, AI usage, screenshots | `README.md` | This file and `docs/test-report.md` |
-| 50 | Test report from a real run | `docs/test-report.md` | Backend 112 tests, frontend 22 tests, coverage from the run |
-| 51 | Screenshots of the working app | `docs/screenshots/` (19 images) | Captured by `scripts/browser-verify.mjs`; run recorded in `docs/browser-verification.md`, 28 of 28 checks |
+| 50 | Test report from a real run | `docs/test-report.md` | Backend 128 tests, frontend 29 tests, coverage from the run |
+| 51 | Screenshots of the working app | `docs/screenshots/` (19 images) | Captured by `scripts/browser-verify.mjs`; run recorded in `docs/browser-verification.md`, 29 of 29 checks |
 | 52 | Database persistence | `docker-compose.yml` named volume | Container restart kept events, bookings and users, and the API still listed them |
 | 53 | No hardcoded secrets in the repository | `backend/.env.example` only; `.env` is ignored | `git ls-files` contains no `.env` or credential file; the only passwords in the tree are test fixtures |
 | 54 | Date filters from the UI reach the API in the format it accepts | `frontend/src/api/endpoints.ts`, `pages/filters.test.tsx` | "sends a date filter as the user's local day"; the browser run checks the API answers 200 for it |
@@ -63,6 +63,11 @@ proves it. Tests are named as they appear in the suites.
 | 56 | Event reads inside a transaction use the session | `event.repository.ts`, `booking.service.ts` | "reads the event inside the transaction session", "reads the event inside the transaction session on cancel" |
 | 57 | The Events link clears the filters | `features/events/EventFilters.tsx`, `pages/DashboardPage.tsx` | "clears the filters when the Events link is clicked" |
 | 58 | Oversized bodies and bad origins do not return 500 | `app.ts`, `middleware/errorHandler.ts` | "returns 413 when the body is over the limit", "returns 403 for a disallowed origin" |
+| 59 | Login and admin seeding reject passwords over 72 bytes | `auth.schema.ts`, `admin-seed.ts`, `seed-admin.ts` | "rejects a password longer than 72 bytes instead of matching its prefix", "rejects a password longer than 72 bytes" |
+| 60 | An event can never hold more than 100,000 seats | `event.repository.ts` (atomic update), `event.service.ts` | "keeps the total capacity at 100000 seats across repeated additions", "keeps the capacity at the cap when many add-seat requests run together" |
+| 61 | The ticket label points at the ticket input | `components/Field.tsx` | "ties the ticket label to the ticket input" |
+| 62 | Concurrency and authentication edge cases | `tests/integration/edge-cases.test.ts`, `tests/unit/transaction.test.ts` | 12 tests: bad algorithm, deleted user, malformed JSON, 100 parallel creates, duplicate-code race, delete/booking race, price/booking race, parallel add seats, last seat, parallel cancels, transaction wrapper |
+| 63 | Session isolation on the client | `auth/AuthContext.tsx`, `api/client.ts` | "does not show the previous user bookings after signing in as someone else" |
 
 ## Known gaps and weak spots (honest list)
 
@@ -81,16 +86,18 @@ proves it. Tests are named as they appear in the suites.
    events only, and the API now refuses to create an event in the past, so no event can show the
    disabled Started button. The state is covered by a component test only.
 4. **Helmet** has no focused test. The CORS and body size limits are tested at the app level.
-5. **Branch coverage** is 85.2% on the backend and 71.2% on the frontend; the targets set in the prompt
+5. **Branch coverage** is 87.2% on the backend and 74.3% on the frontend; the targets set in the prompt
    cover lines, statements and functions.
-6. **No live deployment** was made, so the production server binding (`127.0.0.1`) and moving `tsx`
-   out of dev dependencies are still open items for a deploy.
-6. **Admin UI lists upcoming events only**, matching `GET /api/events`. A started event cannot be
-   edited or deleted from the UI, only through the API.
-7. **No automated deployment.** The optional live link was not requested or created.
+6. **No live deployment** was made, so the server still listens on `127.0.0.1`, `tsx` is a dev
+   dependency, and no live link exists. The link was optional and not requested.
+7. **Admin UI lists upcoming events only**, matching `GET /api/events`. A started event cannot exist
+   now, so this only matters for historical data.
 8. **AI chat history is not in the repository.** `prompts/` contains only its README. The original
    exports must be supplied by the candidate; they cannot be reconstructed.
-9. **No demo data or seed for events.** The database starts empty apart from the admin.
-10. **The auth rate limit is per IP and low by default** (20 requests per 15 minutes,
+9. **The local `.env` must not be shipped.** `backend/.env` exists on this machine but is ignored by
+   Git and is not tracked. Exclude it from any submission ZIP; `backend/.env.example` is the safe
+   file.
+10. **No demo data or seed for events.** The database starts empty apart from the admin.
+11. **The auth rate limit is per IP and low by default** (20 requests per 15 minutes,
     `AUTH_RATE_LIMIT_MAX`). Repeated browser runs in a short window get 429, so the API must be
     restarted or the limit raised while re-running `scripts/browser-verify.mjs`.

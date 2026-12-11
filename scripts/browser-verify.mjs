@@ -255,6 +255,18 @@ const main = async () => {
       !page.url().includes('dateFrom'),
   );
 
+  // The URL is the source of truth, so Back must restore the form values.
+  await page.getByLabel('Name').fill('fusion');
+  await page.waitForTimeout(800);
+  await page.getByRole('link', { name: 'My bookings' }).click();
+  await page.goBack();
+  await page.waitForTimeout(800);
+  check(
+    'Back restores the filter inputs',
+    (await page.getByLabel('Name').inputValue()) === 'fusion' &&
+      page.url().includes('name=fusion'),
+  );
+
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await page.waitForTimeout(600);
 

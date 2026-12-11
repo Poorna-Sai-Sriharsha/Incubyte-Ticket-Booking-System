@@ -16,8 +16,12 @@ export function renderWithProviders(
   ui: ReactNode,
   { route = '/' }: { route?: string } = {},
 ): ReturnType<typeof render> {
+  // Mirrors main.tsx, so a cached result stays fresh as long as it does in the app.
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false },
+      mutations: { retry: false },
+    },
   });
 
   return render(

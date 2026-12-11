@@ -75,7 +75,7 @@ Every success body is wrapped in `data`. Lists add `meta.total` and, when page o
 | `PUT /api/events/:id` | Admin | 200 `data: Event` | 400, 401, 403, 404, 409 |
 | `DELETE /api/events/:id` | Admin | 204, empty body | 400, 401, 403, 404, 409 `EVENT_HAS_BOOKINGS` |
 | `POST /api/events/:id/book` | User | 201 `data: Booking` | 400, 401, 404, 409 |
-| `POST /api/events/:id/add-seats` | Admin | 200 `data: Event` | 400, 401, 403, 404 |
+| `POST /api/events/:id/add-seats` | Admin | 200 `data: Event` | 400, 401, 403, 404, 409 `SEAT_LIMIT_EXCEEDED` |
 | `GET /api/bookings/me` | User | 200 `data: Booking[]`, newest first | 401 |
 | `POST /api/bookings/:id/cancel` | Owner | 200 `data: Booking` | 400, 401, 403, 404, 409 |
 
@@ -85,8 +85,13 @@ case-insensitive. Reversed ranges are rejected. Malformed ids return 400.
 
 ## Setup and run
 
-Requirements: Node.js 22.22.2 or newer, 24.15 or newer, or 26 or newer (developed and tested with
-26.14.0), npm, Docker. The older 20.x line does not work with the installed Vite and Vitest versions.
+Requirements: Node.js 22.12 or newer in the 22.x line, 24.0 or newer in the 24.x line, or 26.0 or
+newer (developed and tested with 26.14.0), npm, Docker. This matches the engines range in the
+lockfiles (`^22.12.0 || ^24.0.0 || >=26.0.0`); Node 20 does not work with the installed tools.
+
+Run each command block below in its own terminal, starting at the repository root. Never include
+`backend/.env` in a submission ZIP: it is ignored by Git, and only `.env.example` belongs in the
+archive.
 
 ### 1. MongoDB
 
@@ -135,15 +140,20 @@ Production build: `npm run build && npm run preview`.
 
 ## Tests
 
+Run each block in a separate terminal, from the repository root. A single terminal that runs
+`cd backend` and then `cd frontend` ends up in `frontend/frontend`.
+
 ```bash
 cd backend
-npm test                    # 105 tests: unit + HTTP integration on a real MongoDB replica set
+npm test                    # 128 tests: unit + HTTP integration on a real MongoDB replica set
 npm run test:coverage
 npm run lint
 npm run typecheck
+```
 
+```bash
 cd frontend
-npm test                    # 20 tests: forms, dialogs, disabled states, admin-only UI
+npm test                    # 29 tests: forms, dialogs, disabled states, admin-only UI
 npm run test:coverage
 npm run lint
 npm run typecheck
@@ -217,6 +227,10 @@ browser run created its own events and bookings. The full run is recorded in
   `page` and `limit` (max 100).
 - Tickets per booking are capped at 10,000, prices at ₹10,00,000, and names, venues and codes have
   length limits. Body numbers are not coerced, so `"2"`, `1.5`, `0` and `-1` all fail.
+- An event can hold at most 100,000 seats. The cap is enforced by the database update, so repeated
+  or parallel add-seat requests cannot pass it.
+- Passwords are limited to 72 bytes at registration, login and admin seeding, because bcrypt ignores
+  bytes after the 72nd. A longer login password is rejected instead of matching its prefix.
 - A JWT in `sessionStorage` is readable by JavaScript, so an XSS bug could steal it. An httpOnly
   cookie would need CSRF protection and a same-site deployment. This trade-off keeps the API usable
   by a separate SPA host without cookies.

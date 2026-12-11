@@ -41,6 +41,7 @@ SHOT  11-filters.png
 PASS  The date filter is accepted by the API  [HTTP 200]
 PASS  A valid date filter shows no error state
 PASS  The Events link clears the filter form
+PASS  Back restores the filter inputs
 PASS  Booking total follows the ticket count  [₹1,500.00]
 SHOT  12-booking-dialog.png
 SHOT  13-booking-toast.png
@@ -61,8 +62,8 @@ SHOT  19-tablet-dashboard.png
 PASS  Tablet layout has no horizontal scroll
 PASS  No browser console errors
 
-**28/28 browser checks passed.**
+**29/29 browser checks passed.**
 ```
 
-Note: a past start time is now refused, so the run no longer creates a started event. The disabled
+Note: a past start time is refused, so the run does not create a started event. The disabled
 "Started" state is covered by the component test `disables Book for an event that already started`.
