@@ -93,6 +93,18 @@ describe('POST /api/events', () => {
     expect(response.status).toBe(400);
   });
 
+  it('rejects a start time in the past', async () => {
+    const { app, auth } = await setup();
+
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', auth)
+      .send(eventBody({ startsAt: daysFromNow(-1) }));
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('rejects a duplicate code whatever the letter case', async () => {
     const { app, auth } = await setup();
     await request(app).post('/api/events').set('Authorization', auth).send(eventBody()).expect(201);
@@ -123,7 +135,7 @@ describe('POST /api/events', () => {
 
 describe('GET /api/events', () => {
   it('returns upcoming events soonest first with a total', async () => {
-    const { app, auth } = await setup();
+    const { app, services, auth } = await setup();
     await request(app)
       .post('/api/events')
       .set('Authorization', auth)
@@ -134,11 +146,16 @@ describe('GET /api/events', () => {
       .set('Authorization', auth)
       .send(eventBody({ code: 'SOON', startsAt: daysFromNow(2) }))
       .expect(201);
-    await request(app)
-      .post('/api/events')
-      .set('Authorization', auth)
-      .send(eventBody({ code: 'PAST', startsAt: daysFromNow(-3) }))
-      .expect(201);
+    // Created through the repository: the API now refuses a past start time.
+    await services.eventRepository.create({
+      code: 'PAST',
+      name: 'Past Night',
+      venue: 'Old Hall',
+      category: 'concert',
+      startsAt: new Date(daysFromNow(-3)),
+      ticketPrice: 49950,
+      seatsAvailable: 10,
+    });
 
     const response = await request(app).get('/api/events').set('Authorization', auth);
 
@@ -204,6 +221,19 @@ describe('PUT /api/events/:id', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.data).toMatchObject({ name: 'Indie Night Deluxe', ticketPrice: 750 });
+  });
+
+  it('rejects an empty update', async () => {
+    const { app, auth } = await setup();
+    const id = await createEvent(app, auth);
+
+    const response = await request(app)
+      .put(`/api/events/${id}`)
+      .set('Authorization', auth)
+      .send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('refuses to change seats through update', async () => {

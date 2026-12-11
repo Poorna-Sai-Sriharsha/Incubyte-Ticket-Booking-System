@@ -110,6 +110,15 @@ describe('BookingService.book', () => {
     });
   });
 
+  it('reads the event inside the transaction session', async () => {
+    const findById = vi.fn(async () => null);
+    const service = makeService({ reserveSeats: async () => null, findById }, {});
+
+    await expect(service.book(event.id, booking.userId, 1)).rejects.toMatchObject({ status: 404 });
+
+    expect(findById.mock.calls[0]?.[1]).toBeDefined();
+  });
+
   it('reports how many seats are left', async () => {
     const service = makeService(
       { reserveSeats: async () => null, findById: async () => ({ ...event, seatsAvailable: 3 }) },
@@ -160,6 +169,21 @@ describe('BookingService.cancel', () => {
     await expect(service.cancel(booking.id, booking.userId)).rejects.toMatchObject({
       code: 'ALREADY_CANCELLED',
     });
+  });
+
+  it('reads the event inside the transaction session on cancel', async () => {
+    const findById = vi.fn(async () => event);
+    const service = makeService(
+      { findById, releaseSeats: async () => undefined },
+      {
+        findById: async () => booking,
+        markCancelled: async () => ({ ...booking, status: 'cancelled', cancelledAt: NOW }),
+      },
+    );
+
+    await service.cancel(booking.id, booking.userId);
+
+    expect(findById.mock.calls[0]?.[1]).toBeDefined();
   });
 
   it('returns the seats once the booking is cancelled', async () => {

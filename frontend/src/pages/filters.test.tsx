@@ -48,6 +48,18 @@ describe('event filters', () => {
     );
   });
 
+  it('clears the filters when the Events link is clicked', async () => {
+    const user = userEvent.setup();
+    loginAs(normalUser);
+    renderWithProviders(<App />, { route: '/?name=indie' });
+
+    expect(await screen.findByLabelText('Name')).toHaveValue('indie');
+
+    await user.click(screen.getByRole('link', { name: 'Events' }));
+
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue(''));
+  });
+
   it('shows the empty state when no event matches', async () => {
     const user = userEvent.setup();
     server.use(
