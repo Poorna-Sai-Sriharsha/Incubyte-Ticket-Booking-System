@@ -23,7 +23,7 @@ node scripts/browser-verify.mjs    # Chromium via Playwright
 | Backend tests (Vitest, 14 files) | **131 passed** |
 | Frontend type-check | pass, exit 0 |
 | Frontend lint | pass, exit 0 |
-| Frontend tests (Vitest, 7 files) | **29 passed** |
+| Frontend tests (Vitest, 7 files) | **30 passed** |
 | Frontend production build | pass |
 | `npm audit` backend | 0 vulnerabilities |
 | `npm audit` frontend | 0 vulnerabilities |
@@ -36,7 +36,7 @@ node scripts/browser-verify.mjs    # Chromium via Playwright
 | Suite | Lines | Statements | Branches | Functions |
 | --- | --- | --- | --- | --- |
 | Backend (target 90% lines) | 97.8% | 94.5% | 87.4% | 99.1% |
-| Frontend (target 80% lines) | 88.5% | 87.4% | 74.3% | 79.8% |
+| Frontend (target 80% lines) | 88.5% | 87.5% | 74.3% | 79.8% |
 
 The three services (auth, events, bookings) are between 94.7% and 100% lines; the uncovered lines
 are the duplicate-key catch bodies and one rate-limit branch.
@@ -61,12 +61,14 @@ Backend:
   413 for a large body, 403 for a bad origin.
 - `tests/unit/*` — environment validation (including an empty JWT secret), money, both services
   with fake repositories and a fixed clock, admin seed (including the 72-byte limit), auth service,
-  the transaction wrapper and a retried callback.
+  the transaction wrapper and a simulated retried callback (the fake calls the callback twice; no
+  real transient error is raised).
 
 Frontend:
 
 - `src/pages/auth.test.tsx` — sign in, wrong credentials, duplicate email field error, stored token
-  on the first request after a reload.
+  on the first request after a reload, and a direct account switch that must not show the previous
+  user's bookings.
 - `src/pages/dashboard.test.tsx` — sold out and started disabled states, running total, booking,
   every upcoming event (more than 50), ticket label association, Escape closes the dialog.
 - `src/pages/bookings.test.tsx` — Cancel only where `canCancel` is true, cancel toast.

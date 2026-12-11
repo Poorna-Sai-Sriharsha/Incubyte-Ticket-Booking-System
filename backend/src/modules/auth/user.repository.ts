@@ -65,7 +65,9 @@ export class MongoUserRepository implements UserRepository {
     id: string,
     changes: Partial<Pick<UserRecord, 'name' | 'passwordHash' | 'role'>>,
   ): Promise<UserRecord> {
-    const document = await UserModel.findByIdAndUpdate(id, { $set: changes }, { new: true })
+    const document = await UserModel.findByIdAndUpdate(id, { $set: changes }, {
+      returnDocument: 'after',
+    })
       .lean<UserDocumentShape>()
       .exec();
     if (!document) throw new Error('User not found');

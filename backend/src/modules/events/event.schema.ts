@@ -23,7 +23,10 @@ const ticketPriceSchema = z
 
 const startsAtSchema = z.iso.datetime({ offset: true, error: 'Use an ISO 8601 date with a timezone' });
 
-/** One event can never hold more than this, however often seats are added. */
+/**
+ * Maximum initial availability and the available-seat threshold for creation and add-seats.
+ * Cancellations always return previously booked seats, so availability can pass this value.
+ */
 export const MAX_SEATS = 100_000;
 
 const seatsSchema = z.number().int('Seats must be a whole number').min(0).max(MAX_SEATS);

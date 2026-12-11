@@ -2,10 +2,31 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
+import { useNavigate } from 'react-router-dom';
 import { App } from '../App';
-import { normalUser, upcomingEvent } from '../test/fixtures';
+import { cancellableBooking, normalUser, upcomingEvent } from '../test/fixtures';
 import { server } from '../test/server';
 import { loginAs, renderWithProviders } from '../test/utils';
+
+const secondUser = {
+  id: '64b7f0f0f0f0f0f0f0f0f0f3',
+  name: 'Ravi Menon',
+  email: 'ravi@example.com',
+  role: 'user' as const,
+};
+
+/** Adds a way to reach /login while already signed in, as a typed URL would. */
+function AppWithLoginLink() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => navigate('/login')}>
+        Open sign in page
+      </button>
+      <App />
+    </>
+  );
+}
 
 describe('stored session', () => {
   it('sends the stored token on the first request after a reload', async () => {
@@ -56,6 +77,37 @@ describe('sign in', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Email or password is incorrect');
+  });
+});
+
+describe('account switching', () => {
+  it('does not show the previous user bookings after a direct sign-in as someone else', async () => {
+    const user = userEvent.setup();
+    loginAs(normalUser);
+    server.use(
+      http.get('/api/bookings/me', ({ request }) => {
+        if (request.headers.get('authorization') === 'Bearer b-token') {
+          return HttpResponse.json({ data: [], meta: { total: 0 } });
+        }
+        return HttpResponse.json({ data: [cancellableBooking], meta: { total: 1 } });
+      }),
+      http.post('/api/auth/login', () =>
+        HttpResponse.json({ data: { token: 'b-token', user: secondUser } }),
+      ),
+    );
+
+    renderWithProviders(<AppWithLoginLink />, { route: '/my-bookings' });
+
+    expect(await screen.findByText('Indie Night')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Open sign in page' }));
+    await user.type(screen.getByLabelText('Email'), 'ravi@example.com');
+    await user.type(screen.getByLabelText('Password'), 'secret-pass-2');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.click(await screen.findByRole('link', { name: 'My bookings' }));
+
+    expect(await screen.findByText('No bookings yet')).toBeVisible();
+    expect(screen.queryByText('Indie Night')).toBeNull();
   });
 });
 

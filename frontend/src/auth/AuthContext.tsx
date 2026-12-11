@@ -32,11 +32,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(readStoredUser);
 
-  const storeSession = useCallback((token: string, nextUser: User) => {
-    sessionStorage.setItem(TOKEN_KEY, token);
-    sessionStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-    setUser(nextUser);
-  }, []);
+  const storeSession = useCallback(
+    (token: string, nextUser: User) => {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      sessionStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+      // A direct sign-in can switch accounts without a sign-out, so drop any cached data here too.
+      queryClient.clear();
+      setUser(nextUser);
+    },
+    [queryClient],
+  );
 
   const logout = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY);

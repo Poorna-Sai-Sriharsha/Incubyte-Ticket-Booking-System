@@ -23,10 +23,11 @@ describe('inTransaction', () => {
     expect(endSession).toHaveBeenCalledTimes(1);
   });
 
-  it('returns the final result when the driver retries the callback', async () => {
+  // This simulates a retried callback by calling it twice. It does not raise a real
+  // transient transaction error, so the retry itself is the driver's, not ours.
+  it('returns the final result when the callback is retried', async () => {
     const endSession = vi.fn(async () => undefined);
     let runs = 0;
-    // A transient error makes the MongoDB driver run the callback again.
     const withTransaction = vi.fn(async (work: () => Promise<unknown>) => {
       await work();
       await work();

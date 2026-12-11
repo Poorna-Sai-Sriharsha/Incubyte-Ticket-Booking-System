@@ -1,7 +1,7 @@
 # Screenshots
 
 Captured from the running app in Chromium with Playwright (`scripts/browser-verify.mjs`) on
-2026-12-10. The database was cleared of events and bookings before the run, so the data in the
+2026-12-11. The database was cleared of events and bookings before the run, so the data in the
 images comes from the run itself.
 
 | File | Screen |
@@ -25,3 +25,4 @@ images comes from the run itself.
 | `17-mobile-dashboard.png` | Dashboard at 375 px |
 | `18-mobile-booking.png` | Booking dialog at 375 px |
 | `19-tablet-dashboard.png` | Dashboard at 768 px |
+| `20-mobile-320.png` | Dashboard at 320 px |

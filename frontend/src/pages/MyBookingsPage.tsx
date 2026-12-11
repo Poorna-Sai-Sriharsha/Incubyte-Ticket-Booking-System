@@ -5,6 +5,7 @@ import type { Booking } from '../api/types';
 import { Button } from '../components/Button';
 import { StatePanel } from '../components/StatePanel';
 import { useToast } from '../components/Toaster';
+import { useAuth } from '../auth/AuthContext';
 import { formatDateTime, formatRupees } from '../lib/format';
 
 function BookingRow({
@@ -76,7 +77,9 @@ function BookingRow({
 export function MyBookingsPage() {
   const queryClient = useQueryClient();
   const notify = useToast();
-  const query = useQuery({ queryKey: ['bookings'], queryFn: bookingsApi.mine });
+  const { user } = useAuth();
+  // The user id isolates one account's cached list from another account's.
+  const query = useQuery({ queryKey: ['bookings', user?.id], queryFn: bookingsApi.mine });
 
   const cancellingId = useMutation({
     mutationFn: (booking: Booking) => bookingsApi.cancel(booking.id),

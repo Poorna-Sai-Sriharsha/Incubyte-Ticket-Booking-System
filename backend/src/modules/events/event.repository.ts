@@ -159,7 +159,9 @@ export class MongoEventRepository implements EventRepository {
     changes: Partial<Omit<EventRecord, 'id' | 'seatsAvailable'>>,
   ): Promise<EventRecord | null> {
     if (!mongoose.isValidObjectId(id)) return null;
-    const document = await EventModel.findByIdAndUpdate(id, { $set: changes }, { new: true })
+    const document = await EventModel.findByIdAndUpdate(id, { $set: changes }, {
+      returnDocument: 'after',
+    })
       .lean<EventDocumentShape>()
       .exec();
     return document ? toRecord(document) : null;
@@ -190,7 +192,7 @@ export class MongoEventRepository implements EventRepository {
     const document = await EventModel.findOneAndUpdate(
       { _id: id, seatsAvailable: { $gte: tickets }, startsAt: { $gt: now } },
       { $inc: { seatsAvailable: -tickets } },
-      { new: true, session },
+      { returnDocument: 'after', session },
     )
       .lean<EventDocumentShape>()
       .exec();
@@ -202,13 +204,13 @@ export class MongoEventRepository implements EventRepository {
     await EventModel.updateOne({ _id: id }, { $inc: { seatsAvailable: tickets } }, { session }).exec();
   }
 
-  /** Atomic cap: the update only applies when the new total stays at or below MAX_SEATS. */
+  /** Atomic cap: the update applies only when the new available-seat count stays at or below MAX_SEATS. */
   async addSeats(id: string, seats: number): Promise<EventRecord | null> {
     if (!mongoose.isValidObjectId(id)) return null;
     const document = await EventModel.findOneAndUpdate(
       { _id: id, seatsAvailable: { $lte: MAX_SEATS - seats } },
       { $inc: { seatsAvailable: seats } },
-      { new: true },
+      { returnDocument: 'after' },
     )
       .lean<EventDocumentShape>()
       .exec();

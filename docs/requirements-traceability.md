@@ -54,7 +54,7 @@ proves it. Tests are named as they appear in the suites.
 | 47 | Tests use a real MongoDB engine as a replica set | `tests/setup/test-db.ts` | All integration suites |
 | 48 | Build, lint and type-check clean | `package.json` scripts | `npm run typecheck`, `npm run lint`, `npm run build` all exit 0 |
 | 49 | README with setup, API, assumptions, AI usage, screenshots | `README.md` | This file and `docs/test-report.md` |
-| 50 | Test report from a real run | `docs/test-report.md` | Backend 131 tests, frontend 29 tests, coverage from the run |
+| 50 | Test report from a real run | `docs/test-report.md` | Backend 131 tests, frontend 30 tests, coverage from the run |
 | 51 | Screenshots of the working app | `docs/screenshots/` (20 images) | Captured by `scripts/browser-verify.mjs`; run recorded in `docs/browser-verification.md`, 31 of 31 checks (includes 320px) |
 | 52 | Database persistence | `docker-compose.yml` named volume | Container restart kept events, bookings and users, and the API still listed them |
 | 53 | No hardcoded secrets in the repository | `backend/.env.example` only; `.env` is ignored | `git ls-files` contains no `.env` or credential file; the only passwords in the tree are test fixtures |
@@ -66,8 +66,8 @@ proves it. Tests are named as they appear in the suites.
 | 59 | Login and admin seeding reject passwords over 72 bytes | `auth.schema.ts`, `admin-seed.ts`, `seed-admin.ts` | "rejects a password longer than 72 bytes instead of matching its prefix", "rejects a password longer than 72 bytes" |
 | 60 | Event creation and add-seats cannot pass 100,000 seats | `event.repository.ts` (atomic update), `event.service.ts` | "keeps the total capacity at 100000 seats across repeated additions", "keeps the capacity at the cap when many add-seat requests run together". Returned tickets can take availability above the cap; cancellation is never blocked |
 | 61 | The ticket label points at the ticket input | `components/Field.tsx` | "ties the ticket label to the ticket input" |
-| 62 | Concurrency and authentication edge cases | `tests/integration/edge-cases.test.ts`, `tests/unit/transaction.test.ts` | 13 tests: bad algorithm, deleted user, malformed JSON, 100 parallel creates, duplicate-code race, delete/booking race, price/booking race, parallel add seats, last seat, parallel cancels, transaction wrapper and a retried callback |
-| 63 | Session isolation on the client | `auth/AuthContext.tsx` (`queryClient.clear()` on logout), `api/client.ts`, `test/utils.tsx` (production `staleTime`) | "does not show the previous user bookings after signing in as someone else" (fails without the cache clear) |
+| 62 | Concurrency and authentication edge cases | `tests/integration/edge-cases.test.ts`, `tests/unit/transaction.test.ts` | 13 tests: bad algorithm, deleted user, malformed JSON, 100 parallel creates, duplicate-code race, delete/booking race, price/booking race, parallel add seats, last seat, parallel cancels, the transaction wrapper and a simulated retried callback (the fake calls it twice; no real transient error is raised) |
+| 63 | Session isolation on the client | `auth/AuthContext.tsx` (`queryClient.clear()` on logout and on a new sign-in), `pages/MyBookingsPage.tsx` (user id in the key), `api/client.ts`, `test/utils.tsx` (production `staleTime`) | "does not show the previous user bookings after signing in as someone else" (sign-out flow) and "… after a direct sign-in as someone else" (no sign-out); both fail without the cache clear |
 
 ## Known gaps and weak spots (honest list)
 
@@ -75,8 +75,9 @@ proves it. Tests are named as they appear in the suites.
    The admin seed and the server bootstrap were tested after implementation, and one commit
    (`feat: cancel bookings and return the seats (green)`) also contains the seed, server and unit tests
    because `git add backend` staged everything. The frontend screens and their tests arrived together
-   in `feat: box office dashboard, bookings and admin screens`, and the history has no `refactor:`
-   commits. The history shows this; nothing was amended or reordered.
+   in `feat: box office dashboard, bookings and admin screens`. There is one `refactor:` commit
+   (`d665d27`, sync the filter state during render instead of an effect); the history has no
+   dedicated refactor phase. The history shows this; nothing was amended or reordered.
 2. **A real bug shipped and was fixed later.** After a page reload the first API request ran before
    the token was read, so the app logged the user out. The browser audit found it; a failing test
    (`sends the stored token on the first request after a reload`) was added first, then

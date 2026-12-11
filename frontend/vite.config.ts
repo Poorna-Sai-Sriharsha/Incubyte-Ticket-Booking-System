@@ -9,4 +9,10 @@ export default defineConfig({
     port: 5173,
     proxy: { '/api': 'http://127.0.0.1:4000' },
   },
+  // `npm run preview` serves the built app, so it needs the same API proxy as dev.
+  preview: {
+    host: '127.0.0.1',
+    port: 4173,
+    proxy: { '/api': 'http://127.0.0.1:4000' },
+  },
 });

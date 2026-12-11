@@ -3,10 +3,11 @@
 A full-stack box office: admins publish events, people book seats, cancel before the show starts and
 see their history. Built for the Incubyte TDD kata.
 
-The commit history is not a clean red → green loop everywhere. The backend phases have a failing test
-commit before the green code commit. The frontend screens and their tests arrived in one commit. The
-cancellation code was written before its test commit, and the authentication tests arrived in the
-same commit as the code. There are no `refactor:` commits. The
+The commit history is not a clean red → green loop everywhere. Many backend behaviours have a failing
+test commit before the green code commit. The frontend screens and their tests arrived in one commit.
+The cancellation code was written before its test commit, the authentication tests arrived in the
+same commit as the code, and the single-toast fix has no test. There is one `refactor:` commit
+(`d665d27`) but no separate refactor phase. The
 [traceability file](docs/requirements-traceability.md) lists these deviations, and the history was not
 rewritten to hide them.
 
@@ -138,7 +139,8 @@ npm install
 npm run dev                 # http://127.0.0.1:5173, proxies /api to 127.0.0.1:4000
 ```
 
-Production build: `npm run build && npm run preview`.
+Production build: `npm run build && npm run preview`. The preview server on `127.0.0.1:4173`
+proxies `/api` to `127.0.0.1:4000`, the same way the dev server does.
 
 ## Tests
 
@@ -155,7 +157,7 @@ npm run typecheck
 
 ```bash
 cd frontend
-npm test                    # 29 tests: forms, dialogs, disabled states, admin-only UI
+npm test                    # 30 tests: forms, dialogs, disabled states, admin-only UI
 npm run test:coverage
 npm run lint
 npm run typecheck
@@ -255,13 +257,16 @@ Facts from the work in this repository, with no reflection added:
     repository, and ran the verification commands. Playwright drove Chromium for the browser checks
     and screenshots.
   - **Claude:** wrote the master prompt and the code reviews and fix lists that drove the audit
-    rounds. It did not write application code.
+    rounds. It suggested specific fixes, such as clearing the query cache on sign-out; Freebuff
+    applied most of them.
   - **ChatGPT:** wrote further reviews and audit discussions, including the sign-out cache and the
     seat-cap findings. It did not write application code.
   - No AI wrote the reflection below.
+  - Commits carry `Co-authored-by` trailers for Freebuff and Claude. ChatGPT gave written reviews
+    only, so no commit names it as a co-author; the history was not rewritten to add one.
 - **What the AI did:** scaffolded the repository and configuration; wrote failing tests before the
-  code for the backend phases (the frontend screens and their tests arrived in one commit, and the
-  authentication tests arrived with the code); wrote the API, the UI, the end-to-end script, the
+  code for many backend behaviours (the frontend screens and their tests arrived in one commit, and
+  the authentication tests arrived with the code); wrote the API, the UI, the end-to-end script, the
   browser script and the documentation drafts.
 - **What the AI changed after verification:** it found that a page reload logged the user out
   because the first API request ran before the token was read. It added a failing frontend test
@@ -273,7 +278,8 @@ Facts from the work in this repository, with no reflection added:
   the session, and the Events link resets the filters.
 - **What the later reviews changed:** the sign-out leak (logout now clears the query cache), a past
   start time on update (now refused), fail-safe example credentials, the Node engine range, a
-  transaction retry test and single-toast display. Each code fix has a failing test commit first.
+  transaction retry test and single-toast display. Each code fix except the single-toast change has a
+  failing test commit first; that change (`d2094fc`) touches only `Toaster.tsx` and has no test.
 - **Verification the AI ran:** backend and frontend suites, type-check, lint, production build,
   `npm audit`, the API end-to-end script, the Playwright browser run, and a MongoDB restart check.
 - **Human work still required:** review every file, capture your own view of the running app if you

@@ -130,7 +130,7 @@ export class MongoBookingRepository implements BookingRepository {
     const document = await BookingModel.findOneAndUpdate(
       { _id: id, userId, status: 'confirmed' },
       { $set: { status: 'cancelled', cancelledAt } },
-      { new: true, session },
+      { returnDocument: 'after', session },
     )
       .lean<BookingDocumentShape>()
       .exec();
