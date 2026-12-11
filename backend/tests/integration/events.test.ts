@@ -248,6 +248,31 @@ describe('PUT /api/events/:id', () => {
     expect(response.status).toBe(400);
   });
 
+  it('rejects moving an event with confirmed bookings into the past', async () => {
+    const { app, auth } = await setup();
+    const id = await createEvent(app, auth);
+    const holder = await registerAndToken(app, 'holder@example.com');
+    const booking = await request(app)
+      .post(`/api/events/${id}/book`)
+      .set('Authorization', `Bearer ${holder}`)
+      .send({ tickets: 1 })
+      .expect(201);
+
+    const response = await request(app)
+      .put(`/api/events/${id}`)
+      .set('Authorization', auth)
+      .send({ startsAt: daysFromNow(-1) });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+
+    // The refused update must not stop the customer cancelling.
+    const cancel = await request(app)
+      .post(`/api/bookings/${booking.body.data.id}/cancel`)
+      .set('Authorization', `Bearer ${holder}`);
+    expect(cancel.status).toBe(200);
+  });
+
   it('rejects a duplicate code on update', async () => {
     const { app, auth } = await setup();
     const id = await createEvent(app, auth);

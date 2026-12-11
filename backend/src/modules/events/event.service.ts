@@ -110,6 +110,16 @@ export class EventService {
   async update(id: string, input: UpdateEventInput): Promise<EventRecord> {
     const code = input.code?.toUpperCase();
 
+    // A past start time would hide the event and block every cancellation.
+    if (input.startsAt !== undefined) {
+      const nextStart = new Date(input.startsAt);
+      if (nextStart.getTime() <= this.clock.now().getTime()) {
+        throw validationError('Event start time must be in the future', [
+          { field: 'startsAt', message: 'Event start time must be in the future' },
+        ]);
+      }
+    }
+
     if (code) {
       const existing = await this.events.findByCode(code);
       if (existing && existing.id !== id) throw duplicateCode();
