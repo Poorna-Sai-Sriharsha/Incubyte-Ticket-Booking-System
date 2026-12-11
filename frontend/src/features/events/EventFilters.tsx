@@ -32,6 +32,13 @@ const labelClass = 'text-xs font-semibold uppercase tracking-wide text-mist';
 export function EventFilters({ initial, onApply }: EventFiltersProps) {
   const [filters, setFilters] = useState<Filters>(initial);
 
+  // The URL is the source of truth, so a navigation that drops the query (the
+  // Events link, Back) also resets the form fields.
+  const initialKey = JSON.stringify(initial);
+  useEffect(() => {
+    setFilters(JSON.parse(initialKey) as Filters);
+  }, [initialKey]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => onApply(filters), 350);
     return () => window.clearTimeout(timer);

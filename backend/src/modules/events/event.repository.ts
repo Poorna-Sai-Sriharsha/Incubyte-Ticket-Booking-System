@@ -50,7 +50,7 @@ export interface EventSearchFilter {
 
 export interface EventRepository {
   create(input: EventWriteInput & { seatsAvailable: number }): Promise<EventRecord>;
-  findById(id: string): Promise<EventRecord | null>;
+  findById(id: string, session?: ClientSession): Promise<EventRecord | null>;
   findByCode(code: string): Promise<EventRecord | null>;
   listUpcoming(now: Date, options: ListOptions): Promise<EventList>;
   search(now: Date, filter: EventSearchFilter, options: ListOptions): Promise<EventList>;
@@ -99,9 +99,12 @@ export class MongoEventRepository implements EventRepository {
     return toRecord(document.toObject() as EventDocumentShape);
   }
 
-  async findById(id: string): Promise<EventRecord | null> {
+  async findById(id: string, session?: ClientSession): Promise<EventRecord | null> {
     if (!mongoose.isValidObjectId(id)) return null;
-    const document = await EventModel.findById(id).lean<EventDocumentShape>().exec();
+    const document = await EventModel.findById(id)
+      .session(session ?? null)
+      .lean<EventDocumentShape>()
+      .exec();
     return document ? toRecord(document) : null;
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Connection } from 'mongoose';
+import type { ClientSession, Connection } from 'mongoose';
 import { BookingService } from '../../src/modules/bookings/booking.service';
 import type {
   BookingRecord,
@@ -111,7 +111,7 @@ describe('BookingService.book', () => {
   });
 
   it('reads the event inside the transaction session', async () => {
-    const findById = vi.fn(async () => null);
+    const findById = vi.fn(async (_id: string, _session?: ClientSession) => null);
     const service = makeService({ reserveSeats: async () => null, findById }, {});
 
     await expect(service.book(event.id, booking.userId, 1)).rejects.toMatchObject({ status: 404 });
@@ -172,7 +172,7 @@ describe('BookingService.cancel', () => {
   });
 
   it('reads the event inside the transaction session on cancel', async () => {
-    const findById = vi.fn(async () => event);
+    const findById = vi.fn(async (_id: string, _session?: ClientSession) => event);
     const service = makeService(
       { findById, releaseSeats: async () => undefined },
       {

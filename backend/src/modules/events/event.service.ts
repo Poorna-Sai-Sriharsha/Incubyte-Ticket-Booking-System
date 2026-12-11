@@ -34,6 +34,13 @@ export class EventService {
 
   async create(input: CreateEventInput): Promise<EventRecord> {
     const code = input.code.toUpperCase();
+    const startsAt = new Date(input.startsAt);
+
+    if (startsAt.getTime() <= this.clock.now().getTime()) {
+      throw validationError('Event start time must be in the future', [
+        { field: 'startsAt', message: 'Event start time must be in the future' },
+      ]);
+    }
 
     if (await this.events.findByCode(code)) throw duplicateCode();
 
@@ -43,7 +50,7 @@ export class EventService {
         name: input.name,
         venue: input.venue,
         category: input.category,
-        startsAt: new Date(input.startsAt),
+        startsAt,
         ticketPrice: rupeesToMinorUnits(input.ticketPrice),
         seatsAvailable: input.seatsAvailable,
       });

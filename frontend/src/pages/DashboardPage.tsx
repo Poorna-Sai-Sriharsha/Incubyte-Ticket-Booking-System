@@ -56,7 +56,7 @@ export function DashboardPage() {
         </p>
       </header>
 
-      <EventFilters initial={readFilters(params)} onApply={applyFilters} />
+      <EventFilters initial={filters} onApply={applyFilters} />
 
       {query.isPending ? (
         <StatePanel

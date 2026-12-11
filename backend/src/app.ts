@@ -20,6 +20,7 @@ import { createEventController } from './modules/events/event.controller';
 import { createEventRouter } from './modules/events/event.routes';
 import { MongoEventRepository, type EventRepository } from './modules/events/event.repository';
 import { EventService } from './modules/events/event.service';
+import { AppError } from './shared/errors';
 import { systemClock, type Clock } from './shared/clock';
 
 export interface AppServices {
@@ -102,7 +103,7 @@ export function createApp(services: AppServices): Express {
           callback(null, true);
           return;
         }
-        callback(new Error('Origin not allowed'));
+        callback(new AppError(403, 'ORIGIN_NOT_ALLOWED', 'This origin is not allowed'));
       },
     }),
   );

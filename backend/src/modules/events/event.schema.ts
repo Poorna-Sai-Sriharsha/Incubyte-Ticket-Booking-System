@@ -45,7 +45,11 @@ export const updateEventSchema = z
     startsAt: startsAtSchema,
     ticketPrice: ticketPriceSchema,
   })
-  .partial();
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'At least one field is required',
+    path: ['body'],
+  });
 
 export const addSeatsSchema = z.strictObject({
   seats: z.number().int('Seats must be a whole number').min(1).max(100_000),

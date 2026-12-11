@@ -31,7 +31,7 @@ const setup = async () => {
   const search = (query: string) =>
     request(app).get(`/api/events/search?${query}`).set('Authorization', auth);
 
-  return { app, auth, create, search };
+  return { app, services, auth, create, search };
 };
 
 describe('GET /api/events/search', () => {
@@ -118,8 +118,17 @@ describe('GET /api/events/search', () => {
   });
 
   it('returns upcoming events only', async () => {
-    const { create, search } = await setup();
-    await create({ name: 'Past Party', code: 'PAST-1', startsAt: at(-2) });
+    const { services, create, search } = await setup();
+    // The API refuses past start times, so seed the past event through the repository.
+    await services.eventRepository.create({
+      code: 'PAST-1',
+      name: 'Past Party',
+      venue: 'Old Hall',
+      category: 'concert',
+      startsAt: new Date(at(-2)),
+      ticketPrice: 50000,
+      seatsAvailable: 20,
+    });
     await create({ name: 'Past Party', code: 'FUTURE-1', startsAt: at(2) });
 
     const response = await search('name=past');

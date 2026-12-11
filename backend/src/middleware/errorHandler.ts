@@ -12,6 +12,12 @@ const send = (res: Response, status: number, body: ErrorBody): void => {
 const isBodyParseError = (error: unknown): boolean =>
   error instanceof SyntaxError && 'body' in error;
 
+const isPayloadTooLarge = (error: unknown): boolean => {
+  if (typeof error !== 'object' || error === null) return false;
+  const candidate = error as { type?: string; status?: number };
+  return candidate.type === 'entity.too.large' || candidate.status === 413;
+};
+
 const isDuplicateKeyError = (error: unknown): boolean =>
   typeof error === 'object' &&
   error !== null &&
@@ -41,6 +47,13 @@ export function errorHandler(
   if (isBodyParseError(error)) {
     send(res, 400, {
       error: { code: 'INVALID_JSON', message: 'The request body is not valid JSON', details: [] },
+    });
+    return;
+  }
+
+  if (isPayloadTooLarge(error)) {
+    send(res, 413, {
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'The request body is too large', details: [] },
     });
     return;
   }

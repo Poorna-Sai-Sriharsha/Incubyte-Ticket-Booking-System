@@ -42,7 +42,7 @@ export class BookingService {
       const reserved = await this.events.reserveSeats(eventId, tickets, now, session);
 
       if (!reserved) {
-        const event = await this.events.findById(eventId);
+        const event = await this.events.findById(eventId, session);
         if (!event) throw notFound('Event not found');
         if (event.startsAt.getTime() <= now.getTime()) {
           throw conflict('EVENT_STARTED', 'This event has already started');
@@ -103,7 +103,7 @@ export class BookingService {
       }
 
       const now = this.clock.now();
-      const event = await this.events.findById(booking.eventId);
+      const event = await this.events.findById(booking.eventId, session);
       if (event && event.startsAt.getTime() <= now.getTime()) {
         throw conflict('EVENT_STARTED', 'This event has already started');
       }
