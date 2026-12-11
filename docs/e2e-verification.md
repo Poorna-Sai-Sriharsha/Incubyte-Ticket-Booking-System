@@ -43,7 +43,7 @@ API: http://127.0.0.1:4000/api · SPA: http://127.0.0.1:5173
 | PASS | Admin updates an event | 200 |
 | PASS | Delete without confirmed bookings succeeds | 204 |
 | PASS | Deleting a missing event returns 404 | 404 |
-| PASS | Cancelled history survives the event deletion | E2E-1796982360976-A |
+| PASS | Cancelled history survives the event deletion | E2E-1796985552631-A |
 | PASS | Events require a token | 401 |
 | PASS | SPA serves the app shell | 200 |
 | PASS | SPA mounts React | true |

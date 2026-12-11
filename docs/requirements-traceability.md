@@ -12,7 +12,7 @@ proves it. Tests are named as they appear in the suites.
 | 5 | Create event with id, code, name, venue, category, date, price, seats | `modules/events/event.service.ts` `create`, `modules/events/event.model.ts` | "lets an admin create an event and returns the event shape" |
 | 6 | Unique event code on create and update | `event.model.ts` unique index, `event.service.ts` `create`/`update` | "rejects a duplicate code whatever the letter case" (create), "rejects a duplicate code on update", "maps a unique index error from a racing request to 409" (unit) |
 | 7 | Events listed are upcoming and soonest first | `event.repository.ts` `listUpcoming` | "returns upcoming events soonest first with a total" |
-| 8 | Update an event (admin) | `event.service.ts` `update` | "updates event details", "returns 404 for an unknown event and 400 for a malformed id" |
+| 8 | Update an event (admin) | `event.service.ts` `update` | "updates event details", "returns 404 for an unknown event and 400 for a malformed id", "rejects moving an event with confirmed bookings into the past" |
 | 9 | Delete an event (admin) | `event.service.ts` `remove` | "deletes an event and returns 204 with an empty body", "refuses to delete an event with confirmed bookings" |
 | 10 | Add seats (admin) | `event.repository.ts` `addSeats` | "adds seats and returns the event", "rejects zero or fractional seats" |
 | 11 | Search by name, venue, category, date range, price range, combinable | `event.repository.ts` `search`, `event.service.ts` `search` | `tests/integration/search.test.ts` (9 tests: partial text, category, inclusive ranges, combinations, reversed ranges, literal regex, upcoming only) |
@@ -54,20 +54,20 @@ proves it. Tests are named as they appear in the suites.
 | 47 | Tests use a real MongoDB engine as a replica set | `tests/setup/test-db.ts` | All integration suites |
 | 48 | Build, lint and type-check clean | `package.json` scripts | `npm run typecheck`, `npm run lint`, `npm run build` all exit 0 |
 | 49 | README with setup, API, assumptions, AI usage, screenshots | `README.md` | This file and `docs/test-report.md` |
-| 50 | Test report from a real run | `docs/test-report.md` | Backend 128 tests, frontend 29 tests, coverage from the run |
-| 51 | Screenshots of the working app | `docs/screenshots/` (19 images) | Captured by `scripts/browser-verify.mjs`; run recorded in `docs/browser-verification.md`, 29 of 29 checks |
+| 50 | Test report from a real run | `docs/test-report.md` | Backend 131 tests, frontend 29 tests, coverage from the run |
+| 51 | Screenshots of the working app | `docs/screenshots/` (20 images) | Captured by `scripts/browser-verify.mjs`; run recorded in `docs/browser-verification.md`, 31 of 31 checks (includes 320px) |
 | 52 | Database persistence | `docker-compose.yml` named volume | Container restart kept events, bookings and users, and the API still listed them |
 | 53 | No hardcoded secrets in the repository | `backend/.env.example` only; `.env` is ignored | `git ls-files` contains no `.env` or credential file; the only passwords in the tree are test fixtures |
 | 54 | Date filters from the UI reach the API in the format it accepts | `frontend/src/api/endpoints.ts`, `pages/filters.test.tsx` | "sends a date filter as the user's local day"; the browser run checks the API answers 200 for it |
-| 55 | A past start time is refused, and an empty update is refused | `event.service.ts`, `event.schema.ts` | "rejects a start time in the past", "rejects an empty update" |
+| 55 | A past start time is refused on create and update, and an empty update is refused | `event.service.ts`, `event.schema.ts` | "rejects a start time in the past", "rejects moving an event with confirmed bookings into the past", "rejects an empty update" |
 | 56 | Event reads inside a transaction use the session | `event.repository.ts`, `booking.service.ts` | "reads the event inside the transaction session", "reads the event inside the transaction session on cancel" |
 | 57 | The Events link clears the filters | `features/events/EventFilters.tsx`, `pages/DashboardPage.tsx` | "clears the filters when the Events link is clicked" |
 | 58 | Oversized bodies and bad origins do not return 500 | `app.ts`, `middleware/errorHandler.ts` | "returns 413 when the body is over the limit", "returns 403 for a disallowed origin" |
 | 59 | Login and admin seeding reject passwords over 72 bytes | `auth.schema.ts`, `admin-seed.ts`, `seed-admin.ts` | "rejects a password longer than 72 bytes instead of matching its prefix", "rejects a password longer than 72 bytes" |
-| 60 | An event can never hold more than 100,000 seats | `event.repository.ts` (atomic update), `event.service.ts` | "keeps the total capacity at 100000 seats across repeated additions", "keeps the capacity at the cap when many add-seat requests run together" |
+| 60 | Event creation and add-seats cannot pass 100,000 seats | `event.repository.ts` (atomic update), `event.service.ts` | "keeps the total capacity at 100000 seats across repeated additions", "keeps the capacity at the cap when many add-seat requests run together". Returned tickets can take availability above the cap; cancellation is never blocked |
 | 61 | The ticket label points at the ticket input | `components/Field.tsx` | "ties the ticket label to the ticket input" |
-| 62 | Concurrency and authentication edge cases | `tests/integration/edge-cases.test.ts`, `tests/unit/transaction.test.ts` | 12 tests: bad algorithm, deleted user, malformed JSON, 100 parallel creates, duplicate-code race, delete/booking race, price/booking race, parallel add seats, last seat, parallel cancels, transaction wrapper |
-| 63 | Session isolation on the client | `auth/AuthContext.tsx`, `api/client.ts` | "does not show the previous user bookings after signing in as someone else" |
+| 62 | Concurrency and authentication edge cases | `tests/integration/edge-cases.test.ts`, `tests/unit/transaction.test.ts` | 13 tests: bad algorithm, deleted user, malformed JSON, 100 parallel creates, duplicate-code race, delete/booking race, price/booking race, parallel add seats, last seat, parallel cancels, transaction wrapper and a retried callback |
+| 63 | Session isolation on the client | `auth/AuthContext.tsx` (`queryClient.clear()` on logout), `api/client.ts`, `test/utils.tsx` (production `staleTime`) | "does not show the previous user bookings after signing in as someone else" (fails without the cache clear) |
 
 ## Known gaps and weak spots (honest list)
 
@@ -86,8 +86,8 @@ proves it. Tests are named as they appear in the suites.
    events only, and the API now refuses to create an event in the past, so no event can show the
    disabled Started button. The state is covered by a component test only.
 4. **Helmet** has no focused test. The CORS and body size limits are tested at the app level.
-5. **Branch coverage** is 87.2% on the backend and 74.3% on the frontend; the targets set in the prompt
-   cover lines, statements and functions.
+5. **Branch coverage** is below the line coverage on both suites; the targets set in the prompt cover
+   lines, statements and functions. See `docs/test-report.md` for the numbers from the latest run.
 6. **No live deployment** was made, so the server still listens on `127.0.0.1`, `tsx` is a dev
    dependency, and no live link exists. The link was optional and not requested.
 7. **Admin UI lists upcoming events only**, matching `GET /api/events`. A started event cannot exist
@@ -98,6 +98,10 @@ proves it. Tests are named as they appear in the suites.
    Git and is not tracked. Exclude it from any submission ZIP; `backend/.env.example` is the safe
    file.
 10. **No demo data or seed for events.** The database starts empty apart from the admin.
-11. **The auth rate limit is per IP and low by default** (20 requests per 15 minutes,
+11. **Capacity can pass 100,000 after a cancellation.** The cap is checked on create and add-seats
+    only. A returned ticket is always credited, so availability can reach 100,001. A stored
+    `totalCapacity` field was deliberately not added: it would change the data model and existing
+    records for a limit the assessment does not ask for.
+12. **The auth rate limit is per IP and low by default** (20 requests per 15 minutes,
     `AUTH_RATE_LIMIT_MAX`). Repeated browser runs in a short window get 429, so the API must be
     restarted or the limit raised while re-running `scripts/browser-verify.mjs`.

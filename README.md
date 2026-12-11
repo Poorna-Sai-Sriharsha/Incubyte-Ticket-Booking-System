@@ -5,7 +5,8 @@ see their history. Built for the Incubyte TDD kata.
 
 The commit history is not a clean red → green loop everywhere. The backend phases have a failing test
 commit before the green code commit. The frontend screens and their tests arrived in one commit. The
-cancellation code was written before its test commit. There are no `refactor:` commits. The
+cancellation code was written before its test commit, and the authentication tests arrived in the
+same commit as the code. There are no `refactor:` commits. The
 [traceability file](docs/requirements-traceability.md) lists these deviations, and the history was not
 rewritten to hide them.
 
@@ -85,9 +86,10 @@ case-insensitive. Reversed ranges are rejected. Malformed ids return 400.
 
 ## Setup and run
 
-Requirements: Node.js 22.12 or newer in the 22.x line, 24.0 or newer in the 24.x line, or 26.0 or
-newer (developed and tested with 26.14.0), npm, Docker. This matches the engines range in the
-lockfiles (`^22.12.0 || ^24.0.0 || >=26.0.0`); Node 20 does not work with the installed tools.
+Requirements: Node.js 22.22.2 or newer in the 22.x line, 24.15.0 or newer in the 24.x line, or 26.0
+or newer (developed and tested with 26.14.0), npm, Docker. This matches the engines range in the
+lockfiles (`^22.22.2 || ^24.15.0 || >=26`); jsdom needs these versions, and Node 20 does not work
+with the installed tools.
 
 Run each command block below in its own terminal, starting at the repository root. Never include
 `backend/.env` in a submission ZIP: it is ignored by Git, and only `.env.example` belongs in the
@@ -106,7 +108,7 @@ named volume. Transactions need a replica set, so the app never uses an in-memor
 
 ```bash
 cd backend
-cp .env.example .env        # then edit the values
+cp .env.example .env        # then set JWT_SECRET and ADMIN_PASSWORD
 npm install
 npm run seed:admin          # creates the admin from ADMIN_* in .env
 npm run dev                 # http://127.0.0.1:4000
@@ -119,11 +121,11 @@ Environment variables (see `backend/.env.example`):
 | `NODE_ENV` | `development`, `test` or `production` |
 | `PORT` | API port, default 4000 |
 | `MONGODB_URI` | MongoDB connection string with `replicaSet=rs0` |
-| `JWT_SECRET` | At least 32 characters; the app refuses to start without it |
+| `JWT_SECRET` | At least 32 characters; empty in the example, and the app refuses to start until it is set |
 | `JWT_EXPIRES_IN` | Token lifetime, for example `1h` |
 | `CORS_ORIGINS` | Comma-separated allow-list |
 | `AUTH_RATE_LIMIT_MAX` | Auth requests per 15 minutes per IP |
-| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Used by `npm run seed:admin` only |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Used by `npm run seed:admin` only; the password is empty in the example, so the seed refuses it |
 
 Note: `dotenv` does not override variables that already exist in the shell. If your shell sets
 `PORT`, start with `PORT=4000 npm run dev` (and set the Vite proxy target to match).
@@ -145,7 +147,7 @@ Run each block in a separate terminal, from the repository root. A single termin
 
 ```bash
 cd backend
-npm test                    # 128 tests: unit + HTTP integration on a real MongoDB replica set
+npm test                    # 131 tests: unit + HTTP integration on a real MongoDB replica set
 npm run test:coverage
 npm run lint
 npm run typecheck
@@ -159,8 +161,8 @@ npm run lint
 npm run typecheck
 ```
 
-Coverage targets: services at least 95% (all three services are at 100% lines), backend at least 90%,
-frontend at least 80%. See [docs/test-report.md](docs/test-report.md).
+Coverage targets: backend at least 90% lines, frontend at least 80% lines. The measured numbers are
+in [docs/test-report.md](docs/test-report.md); the three services are between 94.7% and 100% lines.
 
 End-to-end API check against the running stack (start MongoDB, the API and the SPA first):
 
@@ -180,7 +182,7 @@ API response were identical before and after the restart.
 
 ## Screenshots
 
-Captured in Chromium with Playwright on 2026-12-10. The database was cleared first, then the
+Captured in Chromium with Playwright on 2026-12-11. The database was cleared first, then the
 browser run created its own events and bookings. The full run is recorded in
 [docs/browser-verification.md](docs/browser-verification.md).
 
@@ -205,6 +207,7 @@ browser run created its own events and bookings. The full run is recorded in
 - [Dashboard, 375 px](docs/screenshots/17-mobile-dashboard.png)
 - [Booking dialog, 375 px](docs/screenshots/18-mobile-booking.png)
 - [Dashboard, 768 px](docs/screenshots/19-tablet-dashboard.png)
+- [Dashboard, 320 px](docs/screenshots/20-mobile-320.png)
 
 ## Assumptions and trade-offs
 
@@ -227,8 +230,10 @@ browser run created its own events and bookings. The full run is recorded in
   `page` and `limit` (max 100).
 - Tickets per booking are capped at 10,000, prices at ₹10,00,000, and names, venues and codes have
   length limits. Body numbers are not coerced, so `"2"`, `1.5`, `0` and `-1` all fail.
-- An event can hold at most 100,000 seats. The cap is enforced by the database update, so repeated
-  or parallel add-seat requests cannot pass it.
+- The 100,000 seat limit applies when an event is created and when seats are added. The cap is
+  enforced by the database update, so repeated or parallel add-seat requests cannot pass it. It is
+  not a stored total capacity: cancelling a booking returns seats, so availability can rise above
+  100,000. A cancellation is never blocked to enforce the cap.
 - Passwords are limited to 72 bytes at registration, login and admin seeding, because bcrypt ignores
   bytes after the 72nd. A longer login password is rejected instead of matching its prefix.
 - A JWT in `sessionStorage` is readable by JavaScript, so an XSS bug could steal it. An httpOnly
@@ -245,12 +250,19 @@ browser run created its own events and bookings. The full run is recorded in
 
 Facts from the work in this repository, with no reflection added:
 
-- **Tools used:** Freebuff (the Buffy coding agent) for every session in this repository.
-  Playwright was used to drive Chromium for the browser checks and screenshots. No Claude session
-  wrote code or documents here; the reviewer's master prompt was supplied by the candidate.
+- **Tools used:**
+  - **Freebuff (Buffy coding agent):** wrote the code, the tests and the documents in this
+    repository, and ran the verification commands. Playwright drove Chromium for the browser checks
+    and screenshots.
+  - **Claude:** wrote the master prompt and the code reviews and fix lists that drove the audit
+    rounds. It did not write application code.
+  - **ChatGPT:** wrote further reviews and audit discussions, including the sign-out cache and the
+    seat-cap findings. It did not write application code.
+  - No AI wrote the reflection below.
 - **What the AI did:** scaffolded the repository and configuration; wrote failing tests before the
-  code for the backend phases and the frontend screens; wrote the API, the UI, the end-to-end script,
-  the browser script and the documentation drafts.
+  code for the backend phases (the frontend screens and their tests arrived in one commit, and the
+  authentication tests arrived with the code); wrote the API, the UI, the end-to-end script, the
+  browser script and the documentation drafts.
 - **What the AI changed after verification:** it found that a page reload logged the user out
   because the first API request ran before the token was read. It added a failing frontend test
   (`sends the stored token on the first request after a reload`), moved the token read to request
@@ -259,6 +271,9 @@ Facts from the work in this repository, with no reflection added:
   case: all upcoming events load, My Bookings shows live details, date filters use the local day,
   413 and 403 instead of 500, past start times and empty updates are refused, transaction reads use
   the session, and the Events link resets the filters.
+- **What the later reviews changed:** the sign-out leak (logout now clears the query cache), a past
+  start time on update (now refused), fail-safe example credentials, the Node engine range, a
+  transaction retry test and single-toast display. Each code fix has a failing test commit first.
 - **Verification the AI ran:** backend and frontend suites, type-check, lint, production build,
   `npm audit`, the API end-to-end script, the Playwright browser run, and a MongoDB restart check.
 - **Human work still required:** review every file, capture your own view of the running app if you
@@ -276,6 +291,8 @@ original sessions cannot be reconstructed from this code, so they must be export
 1. `prompts/01-build-session.<json|md>` — the session that scaffolded the project and built the
    backend and frontend.
 2. `prompts/02-verification-session.<json|md>` — this audit and verification session.
+3. One export for each Claude and ChatGPT conversation used for prompts or reviews, named by the
+   tool and the date.
 
 Export them in the tool's own format, unedited, one file per session. See
 `prompts/README.md` for the naming rule.

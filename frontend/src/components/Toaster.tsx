@@ -18,7 +18,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const notify = useCallback<Notify>((message, tone = 'success') => {
     const id = Date.now() + Math.random();
-    setToasts((current) => [...current, { id, message, tone }]);
+    // Only the newest message stays on screen, so admin actions never stack toasts.
+    setToasts([{ id, message, tone }]);
     window.setTimeout(() => {
       setToasts((current) => current.filter((toast) => toast.id !== id));
     }, 5000);

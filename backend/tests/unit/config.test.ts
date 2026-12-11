@@ -29,6 +29,10 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...validEnv, JWT_SECRET: 'too-short' })).toThrowError(/JWT_SECRET/);
   });
 
+  it('refuses an empty JWT secret, so the example env cannot start the app', () => {
+    expect(() => loadConfig({ ...validEnv, JWT_SECRET: '' })).toThrowError(/JWT_SECRET/);
+  });
+
   it('refuses a missing MongoDB URI', () => {
     expect(() => loadConfig({ ...validEnv, MONGODB_URI: '' })).toThrowError(/MONGODB_URI/);
   });

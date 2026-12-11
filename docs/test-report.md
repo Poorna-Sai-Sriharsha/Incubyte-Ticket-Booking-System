@@ -1,6 +1,6 @@
 # Test report
 
-Generated from real local runs on 2026-12-10, on the project at `C:\Users\perin\Incubyte`.
+Generated from real local runs on 2026-12-11.
 
 ## Commands
 
@@ -20,7 +20,7 @@ node scripts/browser-verify.mjs    # Chromium via Playwright
 | --- | --- |
 | Backend type-check (`tsc --noEmit`) | pass, exit 0 |
 | Backend lint (ESLint) | pass, exit 0 |
-| Backend tests (Vitest, 14 files) | **128 passed** |
+| Backend tests (Vitest, 14 files) | **131 passed** |
 | Frontend type-check | pass, exit 0 |
 | Frontend lint | pass, exit 0 |
 | Frontend tests (Vitest, 7 files) | **29 passed** |
@@ -28,17 +28,18 @@ node scripts/browser-verify.mjs    # Chromium via Playwright
 | `npm audit` backend | 0 vulnerabilities |
 | `npm audit` frontend | 0 vulnerabilities |
 | API end-to-end, 43 checks | 43 passed |
-| Browser end-to-end, 29 checks | 29 passed |
+| Browser end-to-end, 31 checks | 31 passed |
 | MongoDB persistence after container restart | events 2 → 2, bookings 2 → 2, users 31 → 31; API 200 |
 
 ## Coverage (from this run)
 
 | Suite | Lines | Statements | Branches | Functions |
 | --- | --- | --- | --- | --- |
-| Backend (target 90% lines) | 97.8% | 94.5% | 87.2% | 99.1% |
-| Frontend (target 80% lines) | 88.4% | 87.4% | 74.3% | 79.9% |
+| Backend (target 90% lines) | 97.8% | 94.5% | 87.4% | 99.1% |
+| Frontend (target 80% lines) | 88.5% | 87.4% | 74.3% | 79.8% |
 
-The three services (auth, events, bookings) are at 100% lines.
+The three services (auth, events, bookings) are between 94.7% and 100% lines; the uncovered lines
+are the duplicate-key catch bodies and one rate-limit branch.
 
 ## Test suites
 
@@ -46,8 +47,8 @@ Backend:
 
 - `tests/integration/auth.test.ts` — registration, duplicate email, login, the 72-byte password
   limit, token guards, rate limit.
-- `tests/integration/events.test.ts` — create, list, update, delete, add seats, the 100,000 seat cap,
-  roles, validation.
+- `tests/integration/events.test.ts` — create, list, update (including a past start time with
+  confirmed bookings), delete, add seats, the 100,000 seat cap, roles, validation.
 - `tests/integration/search.test.ts` — filters, ranges, combinations, escaping, upcoming only.
 - `tests/integration/bookings.test.ts` — ticket rules, sold out, price snapshot, live event details,
   20 parallel bookings for 5 seats, failed insert rolls back seats.
@@ -58,8 +59,9 @@ Backend:
   parallel seat additions at the cap, last seat race, parallel cancels.
 - `tests/integration/error-handler.test.ts` — shared error shape, hidden stack traces, 404 route,
   413 for a large body, 403 for a bad origin.
-- `tests/unit/*` — environment validation, money, both services with fake repositories and a fixed
-  clock, admin seed (including the 72-byte limit), auth service, the transaction wrapper.
+- `tests/unit/*` — environment validation (including an empty JWT secret), money, both services
+  with fake repositories and a fixed clock, admin seed (including the 72-byte limit), auth service,
+  the transaction wrapper and a retried callback.
 
 Frontend:
 
@@ -74,7 +76,8 @@ Frontend:
 - `src/pages/filters.test.tsx` — debounced search kept in the URL, local-day date filters, the Events
   link clears the form, empty state.
 - `src/pages/extra.test.tsx` — 120 events, 413 and 500 error states, one request on a double click,
-  keyboard dialog with focus kept, session isolation after a user switch.
+  keyboard dialog with focus kept, session isolation after a user switch. The test provider uses the
+  app's 30-second `staleTime`, so it fails if logout does not clear the query cache.
 
 ## Recorded runs
 

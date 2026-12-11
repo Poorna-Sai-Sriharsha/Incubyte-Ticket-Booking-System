@@ -1,6 +1,6 @@
 # Browser verification
 
-Real Chromium run with Playwright against the running SPA and API on 2026-12-10.
+Real Chromium run with Playwright against the running SPA and API on 2026-12-11.
 The database was cleared of events and bookings first, so the run creates its own data.
 
 Run it with Playwright installed:
@@ -60,9 +60,12 @@ PASS  Booking dialog fits a 375px screen  [343px]
 SHOT  18-mobile-booking.png
 SHOT  19-tablet-dashboard.png
 PASS  Tablet layout has no horizontal scroll
+PASS  320px layout has no horizontal scroll  [0px]
+PASS  320px dashboard lists events
+SHOT  20-mobile-320.png
 PASS  No browser console errors
 
-**29/29 browser checks passed.**
+**31/31 browser checks passed.**
 ```
 
 Note: a past start time is refused, so the run does not create a started event. The disabled

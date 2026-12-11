@@ -20,6 +20,9 @@
   "license": "ISC",
   "type": "module",
   "private": "true",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",

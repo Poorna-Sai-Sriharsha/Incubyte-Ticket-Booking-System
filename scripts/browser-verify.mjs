@@ -138,7 +138,7 @@ const main = async () => {
 
   const concert = {
     code: `UI-${stamp}`,
-    name: `Fusion Night ${stamp}`,
+    name: 'Fusion Night',
     venue: 'Phoenix Arena',
     category: 'concert',
     startsAt: localDateTime(new Date(Date.now() + 7 * 86_400_000)),
@@ -147,11 +147,12 @@ const main = async () => {
   };
   await createEvent(page, concert, '05-admin-add-event.png');
   check('Admin created an event through the form', true);
+  await waitForToastsToClear(page);
   await shot(page, '06-admin-events.png');
 
   const soldOut = {
     code: `SOLD-${stamp}`,
-    name: `Sold Out Gala ${stamp}`,
+    name: 'Sold Out Gala',
     venue: 'Blue Hall',
     category: 'theatre',
     startsAt: localDateTime(new Date(Date.now() + 9 * 86_400_000)),
@@ -162,7 +163,7 @@ const main = async () => {
 
   const disposable = {
     code: `DROP-${stamp}`,
-    name: `Disposable Show ${stamp}`,
+    name: 'Disposable Show',
     venue: 'Temporary Hall',
     category: 'conference',
     startsAt: localDateTime(new Date(Date.now() + 12 * 86_400_000)),
@@ -175,6 +176,7 @@ const main = async () => {
   const concertRow = page.locator('li', { hasText: concert.name });
   await concertRow.getByRole('button', { name: 'Edit' }).click();
   await page.getByLabel('Name').fill(`${concert.name} Deluxe`);
+  await waitForToastsToClear(page);
   await shot(page, '07-admin-edit-event.png');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.getByText('updated').first().waitFor();
@@ -184,6 +186,7 @@ const main = async () => {
   const renamedRow = page.locator('li', { hasText: `${concert.name} Deluxe` });
   await renamedRow.getByRole('button', { name: 'Add seats' }).click();
   await page.getByLabel('Seats to add').fill('5');
+  await waitForToastsToClear(page);
   await shot(page, '08-admin-add-seats.png');
   await page.getByRole('dialog').getByRole('button', { name: 'Add seats' }).click();
   await page.getByText('now has 10 seats').waitFor({ timeout: 10_000 });
@@ -195,6 +198,7 @@ const main = async () => {
     .getByRole('button', { name: 'Delete' })
     .click();
   await page.getByRole('dialog').waitFor();
+  await waitForToastsToClear(page);
   await shot(page, '09-admin-delete-confirm.png');
   await page.getByRole('button', { name: 'Delete event' }).click();
   await page.getByText(`${disposable.name} deleted`).waitFor();
@@ -414,6 +418,27 @@ const main = async () => {
     'Tablet layout has no horizontal scroll',
     (await pad.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0,
   );
+
+  const small = await browser.newContext({
+    viewport: { width: 320, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const tiny = await small.newPage();
+  wireErrors(tiny, '320px');
+  await tiny.goto(`${SPA}/login`);
+  await tiny.getByLabel('Email').fill(userEmail);
+  await tiny.getByLabel('Password').fill(userPassword);
+  await tiny.getByRole('button', { name: 'Sign in' }).click();
+  await tiny.getByRole('heading', { name: 'Tonight at the box office' }).waitFor();
+  await tiny.waitForTimeout(600);
+  const tinyOverflow = await tiny.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  check('320px layout has no horizontal scroll', tinyOverflow <= 0, `${tinyOverflow}px`);
+  check('320px dashboard lists events', (await tiny.getByRole('article').count()) > 0);
+  await waitForToastsToClear(tiny);
+  await shot(tiny, '20-mobile-320.png');
 
   check('No browser console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
 

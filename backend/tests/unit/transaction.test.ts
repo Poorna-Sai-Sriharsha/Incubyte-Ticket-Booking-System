@@ -23,6 +23,28 @@ describe('inTransaction', () => {
     expect(endSession).toHaveBeenCalledTimes(1);
   });
 
+  it('returns the final result when the driver retries the callback', async () => {
+    const endSession = vi.fn(async () => undefined);
+    let runs = 0;
+    // A transient error makes the MongoDB driver run the callback again.
+    const withTransaction = vi.fn(async (work: () => Promise<unknown>) => {
+      await work();
+      await work();
+    });
+    const connection = {
+      startSession: async () => ({ withTransaction, endSession }),
+    } as unknown as Connection;
+
+    const result = await inTransaction(connection, async () => {
+      runs += 1;
+      return `attempt-${runs}`;
+    });
+
+    expect(runs).toBe(2);
+    expect(result).toBe('attempt-2');
+    expect(endSession).toHaveBeenCalledTimes(1);
+  });
+
   it('ends the session and rethrows when the work fails', async () => {
     const { connection, endSession } = fakeConnection();
 
