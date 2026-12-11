@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { authStore } from '../api/client';
 import { authApi } from '../api/endpoints';
 import type { User } from '../api/types';
@@ -28,6 +29,7 @@ const readStoredUser = (): User | null => {
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(readStoredUser);
 
   const storeSession = useCallback((token: string, nextUser: User) => {
@@ -39,8 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
+    // User A's cached bookings must never reach user B on the same tab.
+    queryClient.clear();
     setUser(null);
-  }, []);
+  }, [queryClient]);
 
   // A 401 from any request clears the session, so the UI never trusts a dead token.
   useEffect(() => {
