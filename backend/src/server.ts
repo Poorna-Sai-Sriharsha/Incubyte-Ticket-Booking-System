@@ -10,8 +10,11 @@ async function main(): Promise<void> {
   const services = createServices({ config, connection: mongoose.connection });
   const app = createApp(services);
 
-  const server = app.listen(config.port, '127.0.0.1', () => {
-    console.log(`API listening on http://127.0.0.1:${config.port}`);
+  // 0.0.0.0 lets a host such as Render reach the process. Locally the API still answers on
+  // 127.0.0.1. Set HOST to override.
+  const host = process.env.HOST ?? '0.0.0.0';
+  const server = app.listen(config.port, host, () => {
+    console.log(`API listening on http://${host}:${config.port}`);
   });
 
   const shutdown = async (signal: string): Promise<void> => {

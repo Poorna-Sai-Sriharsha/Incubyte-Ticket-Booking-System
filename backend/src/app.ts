@@ -95,6 +95,12 @@ export function createServices(input: CreateServicesInput): AppServices {
 export function createApp(services: AppServices): Express {
   const app = express();
 
+  // Behind a host proxy (Render, Netlify) the client IP arrives in X-Forwarded-For. The rate
+  // limiter needs one trusted hop to count the real caller, not the proxy.
+  if (services.config.nodeEnv === 'production') {
+    app.set('trust proxy', 1);
+  }
+
   app.use(helmet());
   app.use(
     cors({
