@@ -9,9 +9,16 @@ This project was built for the Incubyte TDD kata. This file is the entry point f
 submission: it explains the design, shows how to run the app, lists every endpoint, and points to the
 proof for every claim. The proof lives in `docs/` and `prompts/`.
 
-**Live app:** <https://incubyte-ticket-booking-system.netlify.app> ·
-**Live API:** <https://incubyte-ticket-booking-backend.onrender.com/api> ·
+**Live app:** <https://incubyte-ticket-booking-system.netlify.app>
+
+**Live API:** <https://incubyte-ticket-booking-backend.onrender.com/api>
+
 **Code:** <https://github.com/Poorna-Sai-Sriharsha/Incubyte-Ticket-Booking-System>
+
+**Admin login:** `admin@example.com` / `admin-password-123`
+
+Change this password before you use the site for real. The live admin password is the
+`ADMIN_PASSWORD` value in the Render settings.
 
 The live site uses the free plans. The API stops after 15 quiet minutes; the next request can take
 about 50 seconds, and the first attempt can fail. Try again. See [section 8](#8-deployment).
