@@ -1,5 +1,4 @@
 # The Box Office — Event Ticket Booking System
-
 A full-stack ticket booking application. Admins publish events and add seats. Signed-in users
 browse events, search and filter them, book tickets, cancel a booking before the show starts, and read
 their own history. Every seat is claimed inside a MongoDB transaction, so two people can never buy the
@@ -11,7 +10,9 @@ proof for every claim. The proof lives in `docs/` and `prompts/`.
 
 **Live app:** <https://incubyte-ticket-booking-system.netlify.app>
 
-**Live API:** <https://incubyte-ticket-booking-backend.onrender.com/api>
+**Live API:** <https://incubyte-ticket-booking-backend.onrender.com/api> The API base URL does not serve a webpage or API documentation. Opening it directly returns 404 ROUTE_NOT_FOUND because no root route is defined. This is expected behaviour. The actual REST endpoints are available under /api.
+
+**API reachability check:** <https://incubyte-ticket-booking-backend.onrender.com/api/events> This protected endpoint returns 401 UNAUTHENTICATED when accessed without a valid authentication token. This confirms that the API is reachable and responding correctly.
 
 **Code:** <https://github.com/Poorna-Sai-Sriharsha/Incubyte-Ticket-Booking-System>
 
