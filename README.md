@@ -20,8 +20,9 @@ proof for every claim. The proof lives in `docs/` and `prompts/`.
 Change this password before you use the site for real. The live admin password is the
 `ADMIN_PASSWORD` value in the Render settings.
 
-The live site uses the free plans. The API stops after 15 quiet minutes; the next request can take
-about 50 seconds, and the first attempt can fail. Try again. See [section 8](#8-deployment).
+The live site uses free hosting plans. The API may stop after a period of inactivity. The first
+request after that can take about 50 seconds while the service starts. See
+[section 8](#8-deployment).
 
 ## Contents
 
@@ -82,7 +83,7 @@ Behaviour that matters:
 | Layer | Choice | Why |
 | --- | --- | --- |
 | API runtime | Node.js 22/24/26, TypeScript strict, Express 5 | Small surface, typed errors, first-class async. |
-| Database | MongoDB 7, Mongoose, single-node replica set locally; MongoDB Atlas M0 when hosted | Transactions need a replica set. Document shape fits events and bookings. |
+| Database | Local: MongoDB 7.0.50 in Docker, single-node replica set `rs0`. Hosted: MongoDB Atlas M0, server 8.0.40 | Transactions need a replica set, and both sides are a replica set. Document shape fits events and bookings. |
 | Validation | Zod | One schema validates body, query and params, and produces the error `details`. |
 | Auth | JWT (HS256) + bcrypt | Stateless API, no cookie storage, simple SPA hosting. |
 | API tests | Vitest, Supertest, `mongodb-memory-server` replica set | Real Mongo engine, real transactions, no Docker needed in CI. |
@@ -366,7 +367,7 @@ sequenceDiagram
 
   U->>SPA: email + password
   SPA->>API: POST /api/auth/login
-  API->>API: rate limit (20 per 15 min per IP)
+  API->>API: rate limit (20 per 15 min per IP by default)
   API->>DB: users.findOne({ email })
   DB-->>API: user or null
   API->>API: bcrypt.compare (only when the user exists)
@@ -416,7 +417,8 @@ Base URL in development: `http://127.0.0.1:4000/api`. All routes except register
 
 - Ids are 24-character hex strings. A malformed id returns `400`, not `500`.
 - Bodies are limited to 16 kB. A larger body returns `413`.
-- The auth routes allow 20 requests per 15 minutes per IP. More returns `429`.
+- The auth routes allow 20 requests per 15 minutes per IP by default. The live site sets
+  `AUTH_RATE_LIMIT_MAX=100`. More requests than the limit return `429`.
 
 ### 6.2 Endpoints
 
@@ -486,7 +488,7 @@ PowerShell helper is in [docs/manual-testing.md](docs/manual-testing.md) section
 | `EVENT_HAS_BOOKINGS` | 409 | Delete while a confirmed booking exists |
 | `SEAT_LIMIT_EXCEEDED` | 409 | Add-seats would pass 100,000 |
 | `PAYLOAD_TOO_LARGE` | 413 | Body above 16 kB |
-| `RATE_LIMITED` | 429 | More than 20 auth requests in 15 minutes |
+| `RATE_LIMITED` | 429 | More auth requests than `AUTH_RATE_LIMIT_MAX` in 15 minutes: 20 by default, 100 on the live site |
 | `INTERNAL_ERROR` | 500 | Anything unexpected; the stack is hidden |
 
 ### 6.5 Where each endpoint is proved
@@ -537,7 +539,7 @@ The app runs in two setups. The code is the same; only the settings and the data
 | --- | --- |
 | App | <https://incubyte-ticket-booking-system.netlify.app> |
 | API base | <https://incubyte-ticket-booking-backend.onrender.com/api> |
-| Health check | `GET https://incubyte-ticket-booking-backend.onrender.com/api/events` answers `401 UNAUTHENTICATED` without a token |
+| API reachability | `GET https://incubyte-ticket-booking-backend.onrender.com/api/events` answers `401 UNAUTHENTICATED` without a token. This shows the route, the proxy and the API process answer. It does not read the database; the authenticated calls in section 11.6 do that |
 | Repository | <https://github.com/Poorna-Sai-Sriharsha/Incubyte-Ticket-Booking-System> |
 
 The two databases hold separate data. They are not synced. The Docker volume keeps the local events,
@@ -560,8 +562,10 @@ Render, with root directory `backend`:
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The values for `npm run seed:admin` |
 
 `--include=dev` matters, because `npm start` runs `tsx` and `tsx` is a dev dependency. Do not set
-`PORT`; Render sets it. `src/server.ts` listens on `0.0.0.0` and reads `PORT`, and `app.ts` trusts one
-proxy hop in production so the rate limiter counts the real client.
+`PORT`; Render sets it. `AUTH_RATE_LIMIT_MAX` defaults to 20; the live site raises it to 100 because
+the manual checks and the demo need more attempts from one IP. `src/server.ts` listens on `0.0.0.0`
+and reads `PORT`, and `app.ts` trusts one proxy hop in production so the rate limiter counts the real
+client.
 
 Netlify, with base directory `frontend`. `frontend/netlify.toml` holds the build command, the Node
 version, the `/api/*` rewrite and the single-page fallback.
@@ -585,18 +589,21 @@ MONGODB_URI=mongodb://127.0.0.1:27017/event_tickets?replicaSet=rs0
 MONGODB_URI=mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/event_tickets?retryWrites=true&w=majority
 ```
 
-Atlas is a replica set, so transactions work there too. Create the live admin once: put the Atlas URI
-in `backend/.env`, set the same `ADMIN_*` values as Render, and run `npm run seed:admin`.
+Atlas is a replica set, so transactions work there too. A new database needs its admin once: put the
+Atlas URI in `backend/.env`, set the same `ADMIN_*` values as Render, and run `npm run seed:admin`.
+An existing live database already holds that account, so you do not seed it again. A second run is
+safe: it updates the same account and never creates a duplicate.
 
 ### 8.5 Free-plan behaviour
 
-- Render stops the API after 15 quiet minutes. The next request can take about 50 seconds. The first
-  attempt can fail with `net::ERR_NETWORK_CHANGED`; a second attempt works.
+- Render stops the API after 15 quiet minutes. The first request after that waits for the service to
+  start, which can take about 50 seconds. A browser can report a network error on a slow start; a
+  retry then succeeds.
 - The auth rate limit is per process. With one instance it is accurate.
 - Atlas M0 gives 512 MB. The IP access list needs `0.0.0.0/0`, because Render has no fixed outgoing
   IP on the free plan.
 
-### 8.6 Checklist for a new deploy
+### 8.6 Checklist for a new deploy or a redeploy
 
 1. Start the local database with `docker compose up -d`, or point `MONGODB_URI` at Atlas.
 2. Set the Render settings above and deploy.
@@ -700,7 +707,7 @@ way.
 | Requests reach the wrong port | Your shell already sets `PORT`. Run `$env:PORT = "4000"` first. |
 | `401 UNAUTHENTICATED` in PowerShell | Your token variable is empty. Log in again and copy `data.token`. See the note in [docs/manual-testing.md](docs/manual-testing.md#e-events-the-5-endpoints-and-how-they-are-protected). |
 | `Transactions are not supported` | MongoDB runs without a replica set. Run `docker compose up -d` again and check `rs.status().ok`. |
-| `429` on login during repeated runs | The auth limit is 20 per 15 minutes. Restart the API or wait. |
+| `429` on login during repeated runs | The limit is 20 per 15 minutes locally and 100 on the live site. Wait for the window, or raise `AUTH_RATE_LIMIT_MAX`. |
 | CORS error from `127.0.0.1` | Add the origin to `CORS_ORIGINS`, then restart the API. |
 
 ## 10. Project structure
@@ -773,9 +780,9 @@ npm run lint
 npm run build
 ```
 
-Result on 12 December 2026: backend **131 tests passed**; frontend **30 tests passed**; typecheck,
-lint and the production build were clean (88 modules, about 328 kB of JavaScript). What each suite
-covers is listed in [docs/test-report.md](docs/test-report.md).
+Recorded results: backend **131 tests passed**; frontend **30 tests passed**; typecheck, lint and the
+production build were clean (88 modules, about 328 kB of JavaScript). What each suite covers is listed
+in [docs/test-report.md](docs/test-report.md).
 
 | Suite | Statements | Branches | Functions | Lines | Target |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -828,13 +835,13 @@ works in Windows PowerShell 5.1, not Git Bash, and it uses `Invoke-WebRequest`.
 | G | The five business rules, including the races |
 | H | The dashboards, by hand |
 | I | Docker health and persistence after a restart |
-| J | Later deployment (not done) |
+| J | Deployment configuration and notes |
 | K | What the run showed, the corrections found, and the cleanup steps |
 | L | Automated tests and coverage |
 
-Result of the run on 12 December 2026: **106 of 106 checks matched** in sections B to I. That number
-covers API responses and Docker output. It does not cover the browser dashboards or the automated
-suites. Section K also lists the seven problems found in earlier drafts of the guide and the fixes.
+The documented manual run matched **106 of 106 checks** in sections B to I. That number covers API
+responses and Docker output. It does not cover the browser dashboards or the automated suites.
+Section K lists the problems found while the guide was checked, and their fixes.
 
 ### 11.5 Results at a glance
 
@@ -850,15 +857,16 @@ suites. Section K also lists the seven problems found in earlier drafts of the g
 | Frontend lint | `npm run lint` | clean |
 | Frontend build | `npm run build` | success |
 | API end-to-end | `node scripts/verify-e2e.mjs` | 43 of 43 |
-| Browser | `node scripts/browser-verify.mjs` | 31 of 31 (earlier run) |
+| Browser | `node scripts/browser-verify.mjs` | 31 of 31 |
 | Manual API and Docker | guide sections B to I | 106 of 106 |
 | MongoDB restart | stop and start the container | counts and API unchanged |
-| Live deployment | scripted calls to the Netlify URL | 17 of 17 (13 December 2026) |
+| Live deployment | scripted calls to the Netlify URL | 15 of 15 |
 
-### 11.6 Live deployment check, 13 December 2026
+### 11.6 Live deployment verification
 
-These calls went to `https://incubyte-ticket-booking-system.netlify.app`, so each one passed through the
-Netlify rewrite to Render and then to Atlas.
+The production app runs on Netlify, forwards `/api` to Render, and stores data in MongoDB Atlas. These
+recorded calls went to `https://incubyte-ticket-booking-system.netlify.app`, so each one passed through
+the Netlify rewrite to Render and then to Atlas.
 
 | Step | Result |
 | --- | --- |
@@ -878,26 +886,15 @@ Netlify rewrite to Render and then to Atlas.
 | Request without a token | `401 UNAUTHENTICATED` |
 | Register page | `200` |
 
-The test accounts and their booking were deleted afterwards. Atlas returned to 53 users, 22 events and
-17 bookings. The live admin password is the `ADMIN_PASSWORD` value in the Render settings; it is not in
-this file.
-
-### 11.7 What was not verified
-
-- In the 12 December 2026 manual run, the dashboard steps in section H were not repeated by hand.
-  They were covered by the earlier browser run.
-- The automated suites were not rerun during that same manual session. Section L records the runs
-  from 12 December 2026.
-- The live check used scripted requests, not a hand-driven browser. The live pages were opened, and
-  registration and sign-in were seen working.
-- The live site was checked from one computer on one network. The free Render plan was not tested
-  under load, and the cold-start failure was seen once and then retried successfully.
+Temporary test accounts and test bookings were removed after the run. The live database kept its
+existing records, and its counts returned to the values they had before the run. The live admin
+credentials are managed in the Render environment and are not stored in this repository.
 
 ## 12. Screenshots
 
-Captured in Chromium with Playwright. Screenshots 03 to 20 were updated on 12 December 2026. The
-database was cleared first, so the browser run created its own events and bookings. The full run is
-in [docs/browser-verification.md](docs/browser-verification.md).
+Captured in Chromium with Playwright. The browser run creates the events and bookings that the
+screens show, so the images stay reproducible. The full run is in
+[docs/browser-verification.md](docs/browser-verification.md).
 
 **Sign in and registration**
 

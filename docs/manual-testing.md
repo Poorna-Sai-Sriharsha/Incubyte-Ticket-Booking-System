@@ -563,17 +563,21 @@ $after = (docker exec event-ticket-mongo mongosh --quiet --eval "db.getSiblingDB
 
 Pass: MongoDB is `healthy` again and the two counts match.
 
-## J. Later deployment (not done yet)
+## J. Deployment
 
-- Frontend on Netlify: build `npm run build` in `frontend`, publish `frontend/dist`. The SPA needs a
-  redirect of every path to `index.html` (a `_redirects` file or `netlify.toml`).
-- Backend on a Node host: start with `npm start`, set `MONGODB_URI` to a hosted MongoDB (Atlas free
-  tier), a strong `JWT_SECRET`, and `CORS_ORIGINS` to the Netlify URL.
-- The frontend must call the API on its public URL. Today it calls `/api` on its own host through the
-  Vite proxy, so a deployed build needs an API base URL setting. That is a code change, so make it
-  before the deploy.
-- The API currently listens on `127.0.0.1` only. A hosted server must listen on `0.0.0.0` (or the
-  host's `PORT`). That is also a code change.
+The app runs on Netlify, Render and MongoDB Atlas. The full steps are in README section 8.
+
+- Frontend: Netlify, base directory `frontend`. `frontend/netlify.toml` holds the build, the SPA
+  fallback and the `/api/*` rewrite to the Render host.
+- API: Render, root directory `backend`, build `npm install --include=dev`, start `npm start`.
+  `src/server.ts` listens on `0.0.0.0` and reads `PORT`, so the host can reach it.
+- Database: MongoDB Atlas with `MONGODB_URI` in the Render settings. Atlas is a replica set, so
+  transactions work.
+- The SPA calls `/api` on its own origin. The Netlify rewrite forwards the call to Render, so the
+  browser makes no cross-origin request.
+
+To check a deploy: `GET /api/events` answers `401` without a token, and a register, login, book,
+cancel and admin create and delete cycle succeeds on the live site.
 
 ## K. What this run showed
 
