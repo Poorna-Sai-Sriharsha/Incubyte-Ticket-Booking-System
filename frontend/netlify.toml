@@ -1,6 +1,6 @@
 # Netlify settings for the single-page app.
 # Set the repository root to "frontend" in Netlify, or keep this file next to the app.
-# Replace YOUR-BACKEND with the Render service host name before you deploy.
+# The Render service host name. Change it if the Render service is renamed.
 
 [build]
 command = "npm run build"
@@ -13,7 +13,7 @@ NODE_VERSION = "22.22.2"
 # is no cross-origin request and no CORS problem.
 [[redirects]]
 from = "/api/*"
-to = "https://YOUR-BACKEND.onrender.com/api/:splat"
+to = "https://incubyte-ticket-booking-backend.onrender.com/api/:splat"
 status = 200
 force = true
 
