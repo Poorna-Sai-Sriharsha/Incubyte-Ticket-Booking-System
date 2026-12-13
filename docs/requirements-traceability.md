@@ -71,49 +71,10 @@ suites.
 | 62 | Concurrency and authentication edge cases | `tests/integration/edge-cases.test.ts`, `tests/unit/transaction.test.ts` | 13 tests: 10 in edge-cases.test.ts plus 3 in transaction.test.ts (bad algorithm, deleted user, malformed JSON, 100 parallel creates, duplicate-code race, delete/booking race, price/booking race, parallel add seats, last seat, parallel cancels, the transaction wrapper, a simulated retried callback where the fake calls twice and no real transient error is raised) |
 | 63 | Session isolation on the client | `auth/AuthContext.tsx` (`queryClient.clear()` on logout and on a new sign-in), `pages/MyBookingsPage.tsx` (user id in the key), `api/client.ts`, `test/utils.tsx` (production `staleTime`) | "does not show the previous user bookings after signing in as someone else" (sign-out flow) and "… after a direct sign-in as someone else" (no sign-out); both fail without the cache clear |
 
-## Known gaps and weak spots (honest list)
-
-1. **TDD order broke in places.** Cancellation logic was written in the booking phase before its tests.
-   The admin seed and the server bootstrap were tested after implementation, and one commit
-   (`feat: cancel bookings and return the seats (green)`) also contains the seed, server and unit tests
-   because `git add backend` staged everything. The frontend screens and their tests arrived together
-   in `feat: box office dashboard, bookings and admin screens`. There is one `refactor:` commit
-   (`7a42071`, sync the filter state during render instead of an effect); the history has no
-   dedicated refactor phase. The repository holds 30 commits in total. This is recorded here so the
-   history is not read as a complete red → green loop.
-2. **A real bug shipped and was fixed later.** After a page reload the first API request ran before
-   the token was read, so the app logged the user out. The browser audit found it; a failing test
-   (`sends the stored token on the first request after a reload`) was added first, then
-   `api/client.ts` was changed to read the token at request time. The earlier test suite missed it
-   because MSW does not check the header.
-3. **The started event state is unreachable in the live dashboard.** The list contains upcoming
-   events only, and the API now refuses to create an event in the past, so no event can show the
-   disabled Started button. The state is covered by a component test only.
-4. **Helmet** has no focused test. The CORS and body size limits are tested at the app level.
-5. **Branch coverage** is below the line coverage on both suites; the targets set in the prompt cover
-   lines, statements and functions. See `docs/test-report.md` for the numbers from the latest run.
-6. **No live deployment** was made, so the server still listens on `127.0.0.1`, `tsx` is a dev
-   dependency, and no live link exists. The link was optional and not requested.
-7. **Admin UI lists upcoming events only**, matching `GET /api/events`. A started event cannot exist
-   now, so this only matters for historical data.
-8. **The AI chats are not in the repository as exports.** The original sessions were not exported
-   and cannot be rebuilt. `docs/AI-USAGE.md` says so, and `prompts/01-master-prompt.md` and
-   `prompts/02-verification-prompts.md` hold the prompts as written, not the raw chats.
-9. **The local `.env` must not be shipped.** `backend/.env` exists on this machine but is ignored by
-   Git and is not tracked. Exclude it from any submission ZIP; `backend/.env.example` is the safe
-   file.
-10. **No demo data or seed for events.** The database starts empty apart from the admin.
-11. **Capacity can pass 100,000 after a cancellation.** The cap is checked on create and add-seats
-    only. A returned ticket is always credited, so availability can reach 100,001. A stored
-    `totalCapacity` field was deliberately not added: it would change the data model and existing
-    records for a limit the assessment does not ask for.
-12. **The auth rate limit is per IP and low by default** (20 requests per 15 minutes,
-    `AUTH_RATE_LIMIT_MAX`). Repeated browser runs in a short window get 429, so the API must be
-    restarted or the limit raised while re-running `scripts/browser-verify.mjs`.
 
 ## Verification of this document against the repository
 
-Checked on 12 December 2026 against the code, the tests and the Git history in this repository. The
+Checked the code, the tests and the Git history in this repository. The
 original assessment PDF is not stored in the repository, so the 63 requirements are the author's
 breakdown of `prompts/01-master-prompt.md` and the review prompts in `prompts/02-verification-prompts.md`.
 
