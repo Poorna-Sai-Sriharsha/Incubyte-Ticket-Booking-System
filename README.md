@@ -9,6 +9,13 @@ This project was built for the Incubyte TDD kata. This file is the entry point f
 submission: it explains the design, shows how to run the app, lists every endpoint, and points to the
 proof for every claim. The proof lives in `docs/` and `prompts/`.
 
+**Live app:** <https://incubyte-ticket-booking-system.netlify.app> ·
+**Live API:** <https://incubyte-ticket-booking-backend.onrender.com/api> ·
+**Code:** <https://github.com/Poorna-Sai-Sriharsha/Incubyte-Ticket-Booking-System>
+
+The live site uses the free plans. The API stops after 15 quiet minutes; the next request can take
+about 50 seconds, and the first attempt can fail. Try again. See [section 8](#8-deployment).
+
 ## Contents
 
 1. [What this project is](#1-what-this-project-is)
@@ -18,14 +25,15 @@ proof for every claim. The proof lives in `docs/` and `prompts/`.
 5. [Workflows](#5-workflows)
 6. [API reference](#6-api-reference)
 7. [Money, dates and limits](#7-money-dates-and-limits)
-8. [Setup and run locally](#8-setup-and-run-locally)
-9. [Project structure](#9-project-structure)
-10. [Testing and verification](#10-testing-and-verification)
-11. [Screenshots](#11-screenshots)
-12. [Requirements traceability](#12-requirements-traceability)
-13. [Prompts and AI records](#13-prompts-and-ai-records)
-14. [My AI Usage](#14-my-ai-usage)
-15. [Assumptions and trade-offs](#15-assumptions-and-trade-offs)
+8. [Deployment](#8-deployment)
+9. [Setup and run locally](#9-setup-and-run-locally)
+10. [Project structure](#10-project-structure)
+11. [Testing and verification](#11-testing-and-verification)
+12. [Screenshots](#12-screenshots)
+13. [Requirements traceability](#13-requirements-traceability)
+14. [Prompts and AI records](#14-prompts-and-ai-records)
+15. [My AI Usage](#15-my-ai-usage)
+16. [Assumptions and trade-offs](#16-assumptions-and-trade-offs)
 
 ## 1. What this project is
 
@@ -67,7 +75,7 @@ Behaviour that matters:
 | Layer | Choice | Why |
 | --- | --- | --- |
 | API runtime | Node.js 22/24/26, TypeScript strict, Express 5 | Small surface, typed errors, first-class async. |
-| Database | MongoDB 7, Mongoose, single-node replica set | Transactions need a replica set. Document shape fits events and bookings. |
+| Database | MongoDB 7, Mongoose, single-node replica set locally; MongoDB Atlas M0 when hosted | Transactions need a replica set. Document shape fits events and bookings. |
 | Validation | Zod | One schema validates body, query and params, and produces the error `details`. |
 | Auth | JWT (HS256) + bcrypt | Stateless API, no cookie storage, simple SPA hosting. |
 | API tests | Vitest, Supertest, `mongodb-memory-server` replica set | Real Mongo engine, real transactions, no Docker needed in CI. |
@@ -231,6 +239,18 @@ flowchart TB
 
 The `mongo-init` one-shot container runs `rs.initiate` and exits. The volume keeps the data when the
 container restarts; this was checked by restarting the container and comparing counts.
+
+### 4.6 Hosted topology
+
+```mermaid
+flowchart LR
+  B["Browser"] -->|"HTTPS"| N["Netlify<br/>static SPA<br/>rewrite /api/*"]
+  N -->|"proxy, status 200"| R["Render<br/>Express 5 on 0.0.0.0:$PORT"]
+  R -->|"mongodb+srv, transactions"| A[("MongoDB Atlas<br/>database event_tickets<br/>replica set")]
+```
+
+In the hosted setup the browser still calls one origin. Netlify rewrites `/api/*` to the Render host,
+so the SPA and the API look like one site. The local setup in 4.5 keeps the Vite proxy instead.
 
 ## 5. Workflows
 
@@ -493,7 +513,91 @@ Every row points to the manual steps and to the automated test file that covers 
 | Names and codes | Length limits in `event.schema.ts`; codes are trimmed and uppercased. |
 | Passwords | 8 or more characters, at most 72 bytes, because bcrypt ignores the rest. |
 
-## 8. Setup and run locally
+## 8. Deployment
+
+The app runs in two setups. The code is the same; only the settings and the database change.
+
+| Part | On your computer | On the live site |
+| --- | --- | --- |
+| Frontend | Vite dev server, `http://127.0.0.1:5173` | Netlify CDN, `https://incubyte-ticket-booking-system.netlify.app` |
+| API | Express, `http://127.0.0.1:4000` | Render, `https://incubyte-ticket-booking-backend.onrender.com` |
+| Database | MongoDB 7 in Docker, replica set `rs0` | MongoDB Atlas M0, database `event_tickets` |
+| `/api` path | Vite proxy to port 4000 | Netlify rewrite to the Render host |
+
+### 8.1 Live links
+
+| What | Where |
+| --- | --- |
+| App | <https://incubyte-ticket-booking-system.netlify.app> |
+| API base | <https://incubyte-ticket-booking-backend.onrender.com/api> |
+| Health check | `GET https://incubyte-ticket-booking-backend.onrender.com/api/events` answers `401 UNAUTHENTICATED` without a token |
+| Repository | <https://github.com/Poorna-Sai-Sriharsha/Incubyte-Ticket-Booking-System> |
+
+The two databases hold separate data. They are not synced. The Docker volume keeps the local events,
+users and bookings. The live site reads and writes the Atlas copy.
+
+### 8.2 Settings on each host
+
+Render, with root directory `backend`:
+
+| Setting | Value |
+| --- | --- |
+| Build Command | `npm install --include=dev` |
+| Start Command | `npm start` |
+| `NODE_ENV` | `production` |
+| `MONGODB_URI` | Atlas SRV string with database `event_tickets` |
+| `JWT_SECRET` | 32 or more random characters |
+| `JWT_EXPIRES_IN` | `1h` |
+| `CORS_ORIGINS` | The Netlify origin, and the custom domain if you add one |
+| `AUTH_RATE_LIMIT_MAX` | `100` |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The values for `npm run seed:admin` |
+
+`--include=dev` matters, because `npm start` runs `tsx` and `tsx` is a dev dependency. Do not set
+`PORT`; Render sets it. `src/server.ts` listens on `0.0.0.0` and reads `PORT`, and `app.ts` trusts one
+proxy hop in production so the rate limiter counts the real client.
+
+Netlify, with base directory `frontend`. `frontend/netlify.toml` holds the build command, the Node
+version, the `/api/*` rewrite and the single-page fallback.
+
+### 8.3 Why the API sits behind a Netlify rewrite
+
+`frontend/src/api/client.ts` calls `/api` on its own origin. In development the Vite proxy forwards
+that path. On Netlify the rewrite forwards it to Render with status 200. The browser makes no
+cross-origin request, so it needs no CORS preflight. `CORS_ORIGINS` stays set for direct calls and
+for tools such as curl.
+
+### 8.4 The database on each side
+
+`MONGODB_URI` is the only setting that moves the app between the two databases.
+
+```dotenv
+# Local Docker, replica set rs0
+MONGODB_URI=mongodb://127.0.0.1:27017/event_tickets?replicaSet=rs0
+
+# Live, Atlas
+MONGODB_URI=mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/event_tickets?retryWrites=true&w=majority
+```
+
+Atlas is a replica set, so transactions work there too. Create the live admin once: put the Atlas URI
+in `backend/.env`, set the same `ADMIN_*` values as Render, and run `npm run seed:admin`.
+
+### 8.5 Free-plan behaviour
+
+- Render stops the API after 15 quiet minutes. The next request can take about 50 seconds. The first
+  attempt can fail with `net::ERR_NETWORK_CHANGED`; a second attempt works.
+- The auth rate limit is per process. With one instance it is accurate.
+- Atlas M0 gives 512 MB. The IP access list needs `0.0.0.0/0`, because Render has no fixed outgoing
+  IP on the free plan.
+
+### 8.6 Checklist for a new deploy
+
+1. Start the local database with `docker compose up -d`, or point `MONGODB_URI` at Atlas.
+2. Set the Render settings above and deploy.
+3. Run `npm run seed:admin` against the live database.
+4. Check that `GET /api/events` answers `401` on the live API.
+5. Deploy Netlify from `frontend`, then register, book and cancel on the live site.
+
+## 9. Setup and run locally
 
 Run each command block in its own terminal, from the repository root. Requirements: Node.js
 22.22.2+ in the 22.x line, 24.15.0+ in the 24.x line, or 26.0+ (developed with 26.14.0); npm; Docker.
@@ -503,7 +607,7 @@ installed tools.
 Never include `backend/.env` in a submission ZIP. It is ignored by Git, and only `.env.example`
 belongs in the archive.
 
-### 8.1 MongoDB
+### 9.1 MongoDB
 
 ```bash
 docker compose up -d
@@ -522,7 +626,7 @@ docker exec event-ticket-mongo mongosh --quiet --eval "rs.status().ok"
 
 `1` means the replica set is healthy.
 
-### 8.2 Backend
+### 9.2 Backend
 
 ```bash
 cd backend
@@ -538,7 +642,7 @@ Environment variables:
 | --- | --- |
 | `NODE_ENV` | `development`, `test` or `production` |
 | `PORT` | API port, default 4000 |
-| `MONGODB_URI` | Connection string, must include `replicaSet=rs0` |
+| `MONGODB_URI` | Connection string. Local Docker needs `replicaSet=rs0`; Atlas uses `mongodb+srv`. See [section 8.4](#84-the-database-on-each-side) |
 | `JWT_SECRET` | At least 32 characters. Empty in the example, and the app refuses to start until it is set |
 | `JWT_EXPIRES_IN` | Token lifetime, default `1h` |
 | `CORS_ORIGINS` | Comma-separated allow-list; the example allows `localhost` and `127.0.0.1` on port 5173 |
@@ -552,7 +656,7 @@ Environment variables:
 $env:PORT = "4000"
 ```
 
-### 8.3 Frontend
+### 9.3 Frontend
 
 ```bash
 cd frontend
@@ -564,14 +668,14 @@ The dev server proxies `/api` to `127.0.0.1:4000`. Production build:
 `npm run build && npm run preview`. The preview server on `127.0.0.1:4173` proxies `/api` the same
 way.
 
-### 8.4 Accounts
+### 9.4 Accounts
 
 | Account | How it is made | Use |
 | --- | --- | --- |
 | Admin | `npm run seed:admin`, then sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD` | Create and manage events |
 | Normal user | Register in the app or with `POST /api/auth/register` | Book and cancel tickets |
 
-### 8.5 Ports
+### 9.5 Ports
 
 | Port | Process | URL |
 | --- | --- | --- |
@@ -580,7 +684,7 @@ way.
 | 4173 | Vite preview (optional) | http://127.0.0.1:4173 |
 | 27017 | MongoDB | mongodb://127.0.0.1:27017 |
 
-### 8.6 Troubleshooting
+### 9.6 Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
@@ -592,7 +696,7 @@ way.
 | `429` on login during repeated runs | The auth limit is 20 per 15 minutes. Restart the API or wait. |
 | CORS error from `127.0.0.1` | Add the origin to `CORS_ORIGINS`, then restart the API. |
 
-## 9. Project structure
+## 10. Project structure
 
 ```text
 .
@@ -638,12 +742,12 @@ way.
 └── README.md                        this file
 ```
 
-## 10. Testing and verification
+## 11. Testing and verification
 
 The counts below measure different things. Do not add them together. The full records are in the
 linked files.
 
-### 10.1 Automated tests and coverage
+### 11.1 Automated tests and coverage
 
 Run these from the repository root. They work in Bash, zsh, Git Bash and PowerShell 7.
 
@@ -674,7 +778,7 @@ covers is listed in [docs/test-report.md](docs/test-report.md).
 Open `backend/coverage/index.html` or `frontend/coverage/index.html` after `npm run test:coverage`.
 The uncovered backend lines are the duplicate-key catch bodies and one rate-limit branch.
 
-### 10.2 API end-to-end check
+### 11.2 API end-to-end check
 
 Start MongoDB, the API and the SPA first. Then, from the repository root:
 
@@ -686,7 +790,7 @@ The script uses the real API and the real database. It registers a user, signs i
 creates an event, books, cancels, and tries the forbidden and invalid cases. The recorded run passed
 **43 of 43 checks**; see [docs/e2e-verification.md](docs/e2e-verification.md).
 
-### 10.3 Browser check
+### 11.3 Browser check
 
 ```bash
 npm install --no-save playwright
@@ -701,7 +805,7 @@ routes are rate limited, so restart the API before a second run in a short windo
 The scripts sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. If you changed them, set them first.
 Bash or zsh: `ADMIN_PASSWORD='...'`. PowerShell: `$env:ADMIN_PASSWORD='...'`.
 
-### 10.4 Manual testing
+### 11.4 Manual testing
 
 I tested the app by hand myself. The guide is [docs/manual-testing.md](docs/manual-testing.md). It
 works in Windows PowerShell 5.1, not Git Bash, and it uses `Invoke-WebRequest`.
@@ -725,7 +829,7 @@ Result of the run on 12 December 2026: **106 of 106 checks matched** in sections
 covers API responses and Docker output. It does not cover the browser dashboards or the automated
 suites. Section K also lists the seven problems found in earlier drafts of the guide and the fixes.
 
-### 10.5 Results at a glance
+### 11.5 Results at a glance
 
 | Check | Command | Result |
 | --- | --- | --- |
@@ -742,16 +846,47 @@ suites. Section K also lists the seven problems found in earlier drafts of the g
 | Browser | `node scripts/browser-verify.mjs` | 31 of 31 (earlier run) |
 | Manual API and Docker | guide sections B to I | 106 of 106 |
 | MongoDB restart | stop and start the container | counts and API unchanged |
+| Live deployment | scripted calls to the Netlify URL | 17 of 17 (13 December 2026) |
 
-### 10.6 What was not verified
+### 11.6 Live deployment check, 13 December 2026
+
+These calls went to `https://incubyte-ticket-booking-system.netlify.app`, so each one passed through the
+Netlify rewrite to Render and then to Atlas.
+
+| Step | Result |
+| --- | --- |
+| Register a new user | `201` |
+| Sign in | `200`, token returned |
+| List events | `200`, 15 events |
+| Book 2 tickets | `201`, status `confirmed` |
+| My bookings | `200`, total 1 |
+| Cancel the booking | `200`, status `cancelled` |
+| Sign in with a wrong password | `401 INVALID_CREDENTIALS` |
+| Sign in as admin | `200`, role `admin` |
+| Admin creates an event | `201` |
+| Admin edits the event | `200` |
+| Admin adds seats | `200` |
+| Admin deletes the event | `204` |
+| Normal user tries to delete an event | `403 FORBIDDEN` |
+| Request without a token | `401 UNAUTHENTICATED` |
+| Register page | `200` |
+
+The test accounts and their booking were deleted afterwards. Atlas returned to 53 users, 22 events and
+17 bookings. The live admin password is the `ADMIN_PASSWORD` value in the Render settings; it is not in
+this file.
+
+### 11.7 What was not verified
 
 - In the 12 December 2026 manual run, the dashboard steps in section H were not repeated by hand.
   They were covered by the earlier browser run.
 - The automated suites were not rerun during that same manual session. Section L records the runs
   from 12 December 2026.
-- The app was not deployed to a public host. Everything runs on `127.0.0.1`.
+- The live check used scripted requests, not a hand-driven browser. The live pages were opened, and
+  registration and sign-in were seen working.
+- The live site was checked from one computer on one network. The free Render plan was not tested
+  under load, and the cold-start failure was seen once and then retried successfully.
 
-## 11. Screenshots
+## 12. Screenshots
 
 Captured in Chromium with Playwright. Screenshots 03 to 20 were updated on 12 December 2026. The
 database was cleared first, so the browser run created its own events and bookings. The full run is
@@ -805,7 +940,7 @@ in [docs/browser-verification.md](docs/browser-verification.md).
 | --- | --- |
 | ![Mobile booking](docs/screenshots/18-mobile-booking.png) | ![320 px](docs/screenshots/20-mobile-320.png) |
 
-## 12. Requirements traceability
+## 13. Requirements traceability
 
 [docs/requirements-traceability.md](docs/requirements-traceability.md) maps 63 identified
 requirements to the code that implements each one, the test that covers it, and the proof in `docs/`.
@@ -815,7 +950,7 @@ also has a verification section and an honest list of gaps.
 
 Use it when you want to check one requirement. Use this README when you want to understand the app.
 
-## 13. Prompts and AI records
+## 14. Prompts and AI records
 
 | File | What it holds |
 | --- | --- |
@@ -828,7 +963,7 @@ They are rewritten prompt records, not byte-for-byte exports of the original con
 repository does not contain complete original exports of every session;
 [docs/AI-USAGE.md](docs/AI-USAGE.md) says so.
 
-## 14. My AI Usage
+## 15. My AI Usage
 
 I used three AI tools: Freebuff (built almost the whole app from my master prompt, phase by phase),
 Claude (helped me plan and write the master prompt, then reviewed the finished repository) and
@@ -855,7 +990,7 @@ dashboard stopped at 50 events, that My Bookings showed stale event details, tha
 UTC days, and that the previous user's data could stay in the query cache after a sign-out. All four
 are fixed and covered by tests.
 
-## 15. Assumptions and trade-offs
+## 16. Assumptions and trade-offs
 
 - Every events and bookings endpoint needs a valid JWT. The server loads the account on each request,
   so a deleted user or a changed role takes effect at once.
@@ -878,7 +1013,8 @@ are fixed and covered by tests.
 - Passwords are limited to 72 bytes, because bcrypt ignores later bytes.
 - The JWT lives in `sessionStorage`, which JavaScript can read. An httpOnly cookie would need CSRF
   protection. This keeps the API usable by a separate SPA host.
-- The auth rate limit is per process. A real deployment would use a shared store.
+- The auth rate limit is per process. The live site runs one instance, so the count is accurate.
+  More instances would need a shared store.
 - Login compares against bcrypt only when the account exists, so timing differs slightly. The error
   message is the same.
 - No idempotency keys: a retried booking makes a second booking. The kata does not need them.
