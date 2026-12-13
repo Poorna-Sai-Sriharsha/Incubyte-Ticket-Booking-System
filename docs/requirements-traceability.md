@@ -1,7 +1,9 @@
 # Requirements traceability
 
-Every requirement from the assessment PDF and the build prompt, mapped to the code and the test that
-proves it. Tests are named as they appear in the suites.
+Every requirement in the assessment instructions and the build prompt, broken down by me into 63
+points, mapped to the code and the test that proves it. The original assessment PDF is not in the
+repository, so these points are not a line-by-line copy of it. Tests are named as they appear in the
+suites.
 
 | # | Requirement | Code | Test that proves it |
 | --- | --- | --- | --- |
@@ -16,7 +18,7 @@ proves it. Tests are named as they appear in the suites.
 | 9 | Delete an event (admin) | `event.service.ts` `remove` | "deletes an event and returns 204 with an empty body", "refuses to delete an event with confirmed bookings" |
 | 10 | Add seats (admin) | `event.repository.ts` `addSeats` | "adds seats and returns the event", "rejects zero or fractional seats" |
 | 11 | Search by name, venue, category, date range, price range, combinable | `event.repository.ts` `search`, `event.service.ts` `search` | `tests/integration/search.test.ts` (9 tests: partial text, category, inclusive ranges, combinations, reversed ranges, literal regex, upcoming only) |
-| 12 | Ticket count is a whole number, at least 1, at most the seats left | `modules/bookings/booking.schema.ts`, `event.repository.ts` `reserveSeats` | `tests/integration/bookings.test.ts` → five "rejects … tickets and leaves seats unchanged" cases, "refuses more tickets than are available and leaves seats unchanged" |
+| 12 | Ticket count is a whole number, at least 1, at most the seats left | `modules/bookings/booking.schema.ts`, `event.repository.ts` `reserveSeats` | `tests/integration/bookings.test.ts` → five parameterized cases (zero, negative, fraction, string, missing) plus "refuses more tickets than are available and leaves seats unchanged" |
 | 13 | Seats must not change on a rejected booking | `event.repository.ts` `reserveSeats` (conditional update inside a transaction) | "refuses more tickets than are available and leaves seats unchanged", "refuses to book an event that already started", "restores the seats when the booking insert fails" |
 | 14 | A started event cannot be booked | `booking.service.ts` `book` (`startsAt > now`) | "refuses to book an event that already started" (asserts `EVENT_STARTED` and unchanged seats) |
 | 15 | Booking record stores user, event, tickets, total, bookedAt, status | `modules/bookings/booking.model.ts`, `booking.service.ts` | "books tickets and returns the booking shape", unit "writes the snapshot, price and total from the reserved event" |
@@ -66,7 +68,7 @@ proves it. Tests are named as they appear in the suites.
 | 59 | Login and admin seeding reject passwords over 72 bytes | `auth.schema.ts`, `admin-seed.ts`, `seed-admin.ts` | "rejects a password longer than 72 bytes instead of matching its prefix", "rejects a password longer than 72 bytes" |
 | 60 | Event creation and add-seats cannot pass 100,000 seats | `event.repository.ts` (atomic update), `event.service.ts` | "keeps the total capacity at 100000 seats across repeated additions", "keeps the capacity at the cap when many add-seat requests run together". Returned tickets can take availability above the cap; cancellation is never blocked |
 | 61 | The ticket label points at the ticket input | `components/Field.tsx` | "ties the ticket label to the ticket input" |
-| 62 | Concurrency and authentication edge cases | `tests/integration/edge-cases.test.ts`, `tests/unit/transaction.test.ts` | 13 tests: bad algorithm, deleted user, malformed JSON, 100 parallel creates, duplicate-code race, delete/booking race, price/booking race, parallel add seats, last seat, parallel cancels, the transaction wrapper and a simulated retried callback (the fake calls it twice; no real transient error is raised) |
+| 62 | Concurrency and authentication edge cases | `tests/integration/edge-cases.test.ts`, `tests/unit/transaction.test.ts` | 13 tests: 10 in edge-cases.test.ts plus 3 in transaction.test.ts (bad algorithm, deleted user, malformed JSON, 100 parallel creates, duplicate-code race, delete/booking race, price/booking race, parallel add seats, last seat, parallel cancels, the transaction wrapper, a simulated retried callback where the fake calls twice and no real transient error is raised) |
 | 63 | Session isolation on the client | `auth/AuthContext.tsx` (`queryClient.clear()` on logout and on a new sign-in), `pages/MyBookingsPage.tsx` (user id in the key), `api/client.ts`, `test/utils.tsx` (production `staleTime`) | "does not show the previous user bookings after signing in as someone else" (sign-out flow) and "… after a direct sign-in as someone else" (no sign-out); both fail without the cache clear |
 
 ## Known gaps and weak spots (honest list)
@@ -76,8 +78,9 @@ proves it. Tests are named as they appear in the suites.
    (`feat: cancel bookings and return the seats (green)`) also contains the seed, server and unit tests
    because `git add backend` staged everything. The frontend screens and their tests arrived together
    in `feat: box office dashboard, bookings and admin screens`. There is one `refactor:` commit
-   (`d665d27`, sync the filter state during render instead of an effect); the history has no
-   dedicated refactor phase. The history shows this; nothing was amended or reordered.
+   (`7a42071`, sync the filter state during render instead of an effect); the history has no
+   dedicated refactor phase. The repository holds 30 commits in total. This is recorded here so the
+   history is not read as a complete red → green loop.
 2. **A real bug shipped and was fixed later.** After a page reload the first API request ran before
    the token was read, so the app logged the user out. The browser audit found it; a failing test
    (`sends the stored token on the first request after a reload`) was added first, then
@@ -93,8 +96,9 @@ proves it. Tests are named as they appear in the suites.
    dependency, and no live link exists. The link was optional and not requested.
 7. **Admin UI lists upcoming events only**, matching `GET /api/events`. A started event cannot exist
    now, so this only matters for historical data.
-8. **AI chat history is not in the repository.** `prompts/` contains only its README. The original
-   exports must be supplied by the candidate; they cannot be reconstructed.
+8. **The AI chats are not in the repository as exports.** The original sessions were not exported
+   and cannot be rebuilt. `docs/AI-USAGE.md` says so, and `prompts/01-master-prompt.md` and
+   `prompts/02-verification-prompts.md` hold the prompts as written, not the raw chats.
 9. **The local `.env` must not be shipped.** `backend/.env` exists on this machine but is ignored by
    Git and is not tracked. Exclude it from any submission ZIP; `backend/.env.example` is the safe
    file.
@@ -106,3 +110,30 @@ proves it. Tests are named as they appear in the suites.
 12. **The auth rate limit is per IP and low by default** (20 requests per 15 minutes,
     `AUTH_RATE_LIMIT_MAX`). Repeated browser runs in a short window get 429, so the API must be
     restarted or the limit raised while re-running `scripts/browser-verify.mjs`.
+
+## Verification of this document against the repository
+
+Checked on 12 December 2026 against the code, the tests and the Git history in this repository. The
+original assessment PDF is not stored in the repository, so the 63 requirements are the author's
+breakdown of `prompts/01-master-prompt.md` and the review prompts in `prompts/02-verification-prompts.md`.
+
+What I checked:
+
+- Code paths: every file named in the Code column exists.
+- Test files: every path named in the Test column exists.
+- Test counts: backend 131 tests in 14 files, frontend 30 tests in 7 files. search.test.ts has 9
+tests, edge-cases.test.ts has 10, transaction.test.ts has 3, and docs/e2e-verification.md records
+43 of 43 checks passed.
+- Coverage: backend 94.51% statements, 87.41% branches, 99.14% functions, 97.82% lines; frontend
+87.5 / 74.34 / 79.75 / 88.54.
+- The `refactor:` commit `7a42071` exists. The single-toast change is folded into `d57edb8`.
+- Screenshots: 20 PNG files in `docs/screenshots`.
+- Build, lint and type-check: backend and frontend both clean.
+
+Corrections made in this pass:
+
+- Requirement 12: the parameterized block has five cases, plus one more separate case (more tickets
+  than available).
+- Requirement 62: the 13 tests are 10 in edge-cases.test.ts plus 3 in transaction.test.ts.
+
+No other change was needed; all file paths and test names match the repository.

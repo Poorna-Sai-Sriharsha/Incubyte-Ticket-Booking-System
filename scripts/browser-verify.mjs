@@ -138,7 +138,7 @@ const main = async () => {
 
   const concert = {
     code: `UI-${stamp}`,
-    name: 'Fusion Night',
+    name: `Fusion Night ${stamp}`,
     venue: 'Phoenix Arena',
     category: 'concert',
     startsAt: localDateTime(new Date(Date.now() + 7 * 86_400_000)),
@@ -173,7 +173,10 @@ const main = async () => {
   await createEvent(page, disposable);
 
   // Edit the concert name.
-  const concertRow = page.locator('li', { hasText: concert.name });
+  // Match rows by the unique event code: old runs leave events with the same name.
+  const rowWithCode = (scope, tag, code) =>
+    scope.locator(tag).filter({ has: scope.getByText(code, { exact: true }) });
+  const concertRow = rowWithCode(page, 'li', concert.code);
   await concertRow.getByRole('button', { name: 'Edit' }).click();
   await page.getByLabel('Name').fill(`${concert.name} Deluxe`);
   await waitForToastsToClear(page);
@@ -183,7 +186,7 @@ const main = async () => {
   check('Admin updated an event', true);
 
   // Add seats.
-  const renamedRow = page.locator('li', { hasText: `${concert.name} Deluxe` });
+  const renamedRow = rowWithCode(page, 'li', concert.code);
   await renamedRow.getByRole('button', { name: 'Add seats' }).click();
   await page.getByLabel('Seats to add').fill('5');
   await waitForToastsToClear(page);
@@ -194,7 +197,8 @@ const main = async () => {
 
   // Delete confirmation dialog.
   await page
-    .locator('li', { hasText: disposable.name })
+    .locator('li')
+    .filter({ has: page.getByText(disposable.code, { exact: true }) })
     .getByRole('button', { name: 'Delete' })
     .click();
   await page.getByRole('dialog').waitFor();
@@ -274,7 +278,7 @@ const main = async () => {
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await page.waitForTimeout(600);
 
-  const concertCard = page.locator('article', { hasText: `${concert.name} Deluxe` });
+  const concertCard = rowWithCode(page, 'article', concert.code);
   await concertCard.getByRole('button', { name: 'Book tickets' }).click();
   await page.getByRole('dialog').waitFor();
   await page.getByRole('button', { name: 'Add one ticket' }).click();
@@ -298,7 +302,7 @@ const main = async () => {
   // --- My bookings and cancellation --------------------------------------
   await page.getByRole('link', { name: 'My bookings' }).click();
   await page.getByRole('heading', { name: 'My bookings' }).waitFor();
-  const bookingRow = page.locator('li', { hasText: `${concert.name} Deluxe` });
+  const bookingRow = rowWithCode(page, 'li', concert.code);
   await bookingRow.waitFor();
   check(
     'My bookings lists the booking with a Cancel control',
@@ -313,15 +317,14 @@ const main = async () => {
   await page.waitForTimeout(800);
   check(
     'Cancelled booking loses the Cancel control',
-    (await page
-      .locator('li', { hasText: `${concert.name} Deluxe` })
+    (await rowWithCode(page, 'li', concert.code)
       .getByRole('button', { name: /Cancel booking/i })
       .count()) === 0,
   );
 
   await page.getByRole('link', { name: 'Events' }).click();
   await page.getByRole('heading', { name: 'Tonight at the box office' }).waitFor();
-  const restoredCard = page.locator('article', { hasText: `${concert.name} Deluxe` });
+  const restoredCard = rowWithCode(page, 'article', concert.code);
   await restoredCard.waitFor();
   const seatsRestored = await restoredCard
     .getByText('10 seats left')
@@ -359,8 +362,7 @@ const main = async () => {
   await page.getByRole('heading', { name: 'Tonight at the box office' }).waitFor();
   await page.goto(`${SPA}/admin`);
   await page.getByRole('heading', { name: 'Manage events' }).waitFor();
-  await page
-    .locator('li', { hasText: `${concert.name} Deluxe` })
+  await rowWithCode(page, 'li', concert.code)
     .getByRole('button', { name: 'Delete' })
     .click();
   await page.getByRole('button', { name: 'Delete event' }).click();
@@ -390,8 +392,7 @@ const main = async () => {
   await waitForToastsToClear(phone);
   await shot(phone, '17-mobile-dashboard.png');
 
-  await phone
-    .locator('article', { hasText: `${concert.name} Deluxe` })
+  await rowWithCode(phone, 'article', concert.code)
     .getByRole('button', { name: 'Book tickets' })
     .click();
   await phone.getByRole('dialog').waitFor();
